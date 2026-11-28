@@ -20,6 +20,8 @@
   let lastWatchVideoId = "";
   let toastTimer = null;
   let blockedTelemetryCount = 0;
+  let dockRevealed = false;
+  let dockHideTimer = null;
   const refs = {};
 
   // === 0. GOOGLE / YOUTUBE TELEMETRY BLOCKER (AT DOCUMENT_START, PRESERVES WATCH HISTORY & PREMIUM) ===
@@ -373,6 +375,16 @@
       background: #000 !important;
     }
 
+    /* === WATCH PAGE: BAR AUTO-HIDES, VIDEO USES THE FULL WINDOW === */
+    html.yt-on-watch ytd-page-manager#page-manager {
+      padding-top: 0 !important;
+    }
+    html.yt-on-watch.yt-auto-theater ytd-watch-flexy[theater]:not([fullscreen]) #full-bleed-container,
+    html.yt-on-watch.yt-auto-theater ytd-watch-flexy[theater]:not([fullscreen]) #player-full-bleed-container {
+      height: 100vh !important;
+      max-height: 100vh !important;
+    }
+
     /* === OPTION: HIDE ALGORITHMIC HOME FEED === */
     html.yt-hide-home ytd-browse[page-subtype="home"] ytd-rich-grid-renderer,
     html.yt-hide-home ytd-browse[page-subtype="home"] #primary {
@@ -464,6 +476,15 @@
       padding: 12px 18px 6px;
       width: 100%;
       box-sizing: border-box;
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
+    }
+    .dock-shell.autohide .floating-bar {
+      transform: translateY(-120%);
+      opacity: 0;
+    }
+    .dock-shell.autohide.reveal .floating-bar {
+      transform: translateY(0);
+      opacity: 1;
     }
 
     .pill {
@@ -1262,11 +1283,35 @@
     }
   }
 
+  function shouldAutoHideDock() {
+    const cfg = window.__YT_APP_CONFIG__;
+    return !!(
+      cfg &&
+      cfg.autohide_bar_on_watch !== false &&
+      window.location.pathname.startsWith("/watch")
+    );
+  }
+
+  function setDockRevealed(on) {
+    dockRevealed = on;
+    if (refs.shell) refs.shell.classList.toggle("reveal", on);
+  }
+
+  function syncDockAutoHide() {
+    const auto = shouldAutoHideDock();
+    if (document.documentElement) {
+      document.documentElement.classList.toggle("yt-on-watch", auto);
+    }
+    if (refs.shell) refs.shell.classList.toggle("autohide", auto);
+    if (!auto && dockRevealed) setDockRevealed(false);
+  }
+
   function closePopover() {
     popoverOpen = false;
     popoverView = "main";
     if (refs.popover) refs.popover.classList.remove("open");
     if (refs.catcher) refs.catcher.classList.remove("open");
+    if (shouldAutoHideDock()) setDockRevealed(false);
   }
 
   function navigateAndClose(url) {
@@ -1527,6 +1572,15 @@
           cfg.auto_theater_mode,
           (e) => {
             cfg.auto_theater_mode = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        makeToggle(
+          "Ocultar barra ao assistir",
+          "No vídeo, a barra só aparece ao levar o mouse ao topo",
+          cfg.autohide_bar_on_watch !== false,
+          (e) => {
+            cfg.autohide_bar_on_watch = e.target.checked;
             saveConfig(cfg);
           }
         ),
@@ -2015,6 +2069,7 @@
     applyMaxVideoQuality();
     syncWatchInteractiveControls();
     renderFloatingBar();
+    syncDockAutoHide();
   }
 
   function saveConfig(newCfg) {
@@ -2203,6 +2258,31 @@
       }
     },
     true
+  );
+
+  // Reveal the floating bar only when the mouse reaches the top edge on the watch page
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      if (!shouldAutoHideDock()) return;
+      const active = shadowRoot ? shadowRoot.activeElement : null;
+      const typing = !!(active && active.classList && active.classList.contains("search-input"));
+      if (e.clientY <= 64) {
+        if (dockHideTimer) {
+          clearTimeout(dockHideTimer);
+          dockHideTimer = null;
+        }
+        if (!dockRevealed) setDockRevealed(true);
+      } else if (dockRevealed && !popoverOpen && !typing && e.clientY > 110) {
+        if (!dockHideTimer) {
+          dockHideTimer = setTimeout(() => {
+            dockHideTimer = null;
+            if (!popoverOpen) setDockRevealed(false);
+          }, 350);
+        }
+      }
+    },
+    { passive: true }
   );
 
   window.addEventListener("keydown", (e) => {

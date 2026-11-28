@@ -35,6 +35,7 @@ pub struct AppConfig {
     pub suspend_inactive_tabs: bool, // default: true (uses native WebView2 TrySuspend + LOW memory target)
     pub lite_ui_mode: bool,          // default: false (disables GPU glass blur)
     pub max_video_quality: String,   // "auto" | "1080p" | "720p" | "480p"
+    pub autohide_bar_on_watch: bool, // default: true (bar hides while watching, reveals on top hover)
     pub tabs: Vec<TabConfig>,
 }
 
@@ -59,6 +60,7 @@ impl Default for AppConfig {
             suspend_inactive_tabs: true,
             lite_ui_mode: false,
             max_video_quality: "auto".into(),
+            autohide_bar_on_watch: true,
             tabs: vec![
                 TabConfig {
                     id: "subscriptions".into(),
