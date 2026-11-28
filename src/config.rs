@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-const CURRENT_CONFIG_VERSION: u32 = 3;
+const CURRENT_CONFIG_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TabConfig {
@@ -25,6 +25,12 @@ pub struct AppConfig {
     pub hide_header_extras: bool,
     pub preload_all_tabs: bool,
     pub bar_theme: String, // "dark" | "light"
+    // Performance & RAM optimization options for lower-end PCs
+    pub low_memory_mode: bool,
+    pub max_loaded_tabs: usize, // 0 = unlimited, 1 = single tab, 2 = up to 2 tabs
+    pub suspend_inactive_tabs: bool,
+    pub lite_ui_mode: bool,        // disables blur/animations & hover previews
+    pub max_video_quality: String, // "auto" | "1080p" | "720p" | "480p"
     pub tabs: Vec<TabConfig>,
 }
 
@@ -40,6 +46,11 @@ impl Default for AppConfig {
             hide_header_extras: true,
             preload_all_tabs: true,
             bar_theme: "dark".into(),
+            low_memory_mode: false,
+            max_loaded_tabs: 0,
+            suspend_inactive_tabs: true,
+            lite_ui_mode: false,
+            max_video_quality: "auto".into(),
             tabs: vec![
                 TabConfig {
                     id: "subscriptions".into(),
@@ -106,12 +117,19 @@ impl AppConfig {
         if let Ok(raw) = std::fs::read_to_string(&path) {
             if let Ok(mut cfg) = serde_json::from_str::<AppConfig>(&raw) {
                 if cfg.config_version < CURRENT_CONFIG_VERSION {
-                    let custom_tabs: Vec<TabConfig> =
-                        cfg.tabs.into_iter().filter(|t| t.custom).collect();
-                    let mut upgraded = AppConfig::default();
-                    upgraded.tabs.extend(custom_tabs);
-                    upgraded.save();
-                    return upgraded;
+                    // Preserve user theme, toggles, and tabs while bumping version to include new RAM defaults
+                    if cfg.config_version < 3 {
+                        let custom_tabs: Vec<TabConfig> =
+                            cfg.tabs.into_iter().filter(|t| t.custom).collect();
+                        let mut upgraded = AppConfig::default();
+                        upgraded.bar_theme = cfg.bar_theme;
+                        upgraded.tabs.extend(custom_tabs);
+                        upgraded.save();
+                        return upgraded;
+                    }
+                    cfg.config_version = CURRENT_CONFIG_VERSION;
+                    cfg.save();
+                    return cfg;
                 }
                 if cfg.tabs.is_empty() {
                     cfg.tabs = AppConfig::default().tabs;
@@ -139,5 +157,17 @@ impl AppConfig {
 
     pub fn enabled_tabs(&self) -> Vec<&TabConfig> {
         self.tabs.iter().filter(|t| t.enabled).collect()
+    }
+
+    pub fn effective_max_tabs(&self) -> usize {
+        if self.low_memory_mode {
+            if self.max_loaded_tabs == 0 {
+                1
+            } else {
+                self.max_loaded_tabs
+            }
+        } else {
+            self.max_loaded_tabs
+        }
     }
 }
