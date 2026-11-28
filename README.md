@@ -33,18 +33,35 @@ O **WebView2** (motor Chromium já embutido no Windows 10/11) foi escolhido por 
 
 ---
 
-## Desempenho, Telemetria e Consumo de Memória (RAM)
+## Desempenho, Telemetria e Benchmark de Memória (RAM)
 
-### Teste real de consumo (PC com 24 GB de RAM)
+### Comparativo Antes vs Depois (PC Windows com 24 GB de RAM)
 
-Medição realizada em um PC Windows com **24 GB de memória RAM**, com as 5 abas padrão pré-carregadas simultaneamente para troca instantânea (0 ms):
+Medições reais feitas antes e depois das otimizações (`bloqueio de telemetria`, `chat ao vivo bloqueado`, `comentários sob demanda`, `YouTube Music integrado` e `WebView2 SetMemoryUsageTargetLevel(LOW)` + `TrySuspend`):
 
-| Componente | Consumo medido (RAM) | Observação |
-|---|---|---|
-| `YouTube.exe` (executável nativo em Rust) | **27,1 MB** | Wrapper nativo (`tao` + `wry`), consumo mínimo |
-| `msedgewebview2.exe` (browser, GPU e utilitários) | **499,4 MB** | Motor compartilhado do Edge WebView2 |
-| `msedgewebview2.exe` (6 processos *renderer*) | **1.856,0 MB** | Páginas completas do YouTube mantidas abertas simultaneamente |
-| **Total real (todas as abas pré-carregadas)** | **~2,38 GB** | Troca de abas instantânea, rodando com folga em 24 GB de RAM |
+| Cenário testado | Abas carregadas | Consumo total (RAM) | Média por aba | Observação |
+|---|---|---|---|---|
+| **Antes (`v0.6.0`)** — abas paradas, sem live e sem Music | 5 abas | **2.382 MB** (~2,33 GB) | **476 MB/aba** | Sem otimizações de telemetria, chat e Low Memory |
+| **Depois (`v0.8.0`)** — **Live em 1080p** + **YouTube Music** | 6 abas | **2.484 MB** (~2,43 GB) | **414 MB/aba (-13%)** | Mais 1 aba (Music) + live 1080p ativa ocupando apenas **10,1%** de 24 GB |
+| **Depois (`v0.8.0`)** — **Modo 1 Aba (SPA) / Liberar RAM** + **Live 1080p** | 1 aba | **~1.082 MB** (~1,06 GB) | **-56% no total** | Ideal para PCs com 4–8 GB de RAM mantendo a live em 1080p |
+
+```mermaid
+xychart-beta
+    title "Consumo Real de RAM (MB) — Antes vs Depois"
+    x-axis ["v0.6.0 (5 abas)", "v0.8.0 (6 abas + Live 1080p)", "v0.8.0 (1 aba SPA + Live)"]
+    y-axis "Memória RAM (MB)" 0 --> 2700
+    bar [2382, 2484, 1082]
+```
+
+### Raio-X detalhado durante Live em 1080p (`v0.8.0` — 2.484 MB)
+
+| Componente | Consumo medido (RAM) | Fatia | Observação |
+|---|---|---|---|
+| `YouTube.exe` (executável nativo em Rust) | **30,4 MB** | 1,2% | Wrapper nativo (`tao` + `wry`), consumo mínimo |
+| `msedgewebview2.exe` (browser, GPU 1080p e utilitários) | **546,3 MB** | 22,0% | Motor compartilhado do Edge WebView2 decodificando 1080p |
+| Aba ativa da **Live 1080p** (chat bloqueado) | **504,9 MB** | 20,3% | Sem o `iframe` do chat ao vivo estourando para 800–900 MB |
+| **5 abas pré-carregadas** em segundo plano (incl. YouTube Music) | **1.402,4 MB** | 56,5% | Liberáveis instantaneamente no botão **Liberar RAM** |
+| **Total real (6 abas + Live 1080p)** | **2.484 MB (~2,43 GB)** | **100%** | **10,1%** dos 24 GB de RAM do PC testado |
 
 ### Otimizações integradas (PCs de 4–8 GB e privacidade)
 
