@@ -1,0 +1,143 @@
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+const CURRENT_CONFIG_VERSION: u32 = 3;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TabConfig {
+    pub id: String,
+    pub label: String,
+    pub url: String,
+    pub enabled: bool,
+    #[serde(default)]
+    pub custom: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppConfig {
+    pub config_version: u32,
+    pub hide_sidebar: bool,
+    pub hide_watch_recommendations: bool,
+    pub hide_home_feed: bool,
+    pub auto_theater_mode: bool,
+    pub hide_category_chips: bool,
+    pub hide_header_extras: bool,
+    pub preload_all_tabs: bool,
+    pub bar_theme: String, // "dark" | "light"
+    pub tabs: Vec<TabConfig>,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            config_version: CURRENT_CONFIG_VERSION,
+            hide_sidebar: true,
+            hide_watch_recommendations: true,
+            hide_home_feed: true,
+            auto_theater_mode: true,
+            hide_category_chips: true,
+            hide_header_extras: true,
+            preload_all_tabs: true,
+            bar_theme: "dark".into(),
+            tabs: vec![
+                TabConfig {
+                    id: "subscriptions".into(),
+                    label: "Inscrições".into(),
+                    url: "https://www.youtube.com/feed/subscriptions".into(),
+                    enabled: true,
+                    custom: false,
+                },
+                TabConfig {
+                    id: "watch_later".into(),
+                    label: "Assistir mais tarde".into(),
+                    url: "https://www.youtube.com/playlist?list=WL".into(),
+                    enabled: true,
+                    custom: false,
+                },
+                TabConfig {
+                    id: "history".into(),
+                    label: "Histórico".into(),
+                    url: "https://www.youtube.com/feed/history".into(),
+                    enabled: true,
+                    custom: false,
+                },
+                TabConfig {
+                    id: "playlists".into(),
+                    label: "Playlists".into(),
+                    url: "https://www.youtube.com/feed/playlists".into(),
+                    enabled: true,
+                    custom: false,
+                },
+                TabConfig {
+                    id: "channels".into(),
+                    label: "Canais".into(),
+                    url: "https://www.youtube.com/feed/channels".into(),
+                    enabled: true,
+                    custom: false,
+                },
+                TabConfig {
+                    id: "liked".into(),
+                    label: "Gostei".into(),
+                    url: "https://www.youtube.com/playlist?list=LL".into(),
+                    enabled: false,
+                    custom: false,
+                },
+                TabConfig {
+                    id: "home".into(),
+                    label: "Início".into(),
+                    url: "https://www.youtube.com/".into(),
+                    enabled: false,
+                    custom: false,
+                },
+            ],
+        }
+    }
+}
+
+impl AppConfig {
+    pub fn config_path() -> PathBuf {
+        let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
+        base.join("YouTubeNoShorts").join("config.json")
+    }
+
+    pub fn load() -> Self {
+        let path = Self::config_path();
+        if let Ok(raw) = std::fs::read_to_string(&path) {
+            if let Ok(mut cfg) = serde_json::from_str::<AppConfig>(&raw) {
+                if cfg.config_version < CURRENT_CONFIG_VERSION {
+                    let custom_tabs: Vec<TabConfig> =
+                        cfg.tabs.into_iter().filter(|t| t.custom).collect();
+                    let mut upgraded = AppConfig::default();
+                    upgraded.tabs.extend(custom_tabs);
+                    upgraded.save();
+                    return upgraded;
+                }
+                if cfg.tabs.is_empty() {
+                    cfg.tabs = AppConfig::default().tabs;
+                }
+                if !cfg.tabs.iter().any(|t| t.enabled) {
+                    cfg.tabs[0].enabled = true;
+                }
+                return cfg;
+            }
+        }
+        let default_cfg = Self::default();
+        default_cfg.save();
+        default_cfg
+    }
+
+    pub fn save(&self) {
+        let path = Self::config_path();
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(path, json);
+        }
+    }
+
+    pub fn enabled_tabs(&self) -> Vec<&TabConfig> {
+        self.tabs.iter().filter(|t| t.enabled).collect()
+    }
+}

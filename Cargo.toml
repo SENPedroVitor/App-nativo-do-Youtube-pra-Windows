@@ -1,0 +1,27 @@
+[package]
+name = "youtube-no-shorts"
+version = "0.2.0"
+edition = "2021"
+description = "Native Windows YouTube desktop app with Shorts blocked, customizable top bar, and preloaded tabs"
+
+[[bin]]
+name = "YouTube"
+path = "src/main.rs"
+
+[dependencies]
+tao = "0.32"
+wry = "0.50"
+url = "2"
+dirs = "6"
+open = "5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[build-dependencies]
+winres = "0.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

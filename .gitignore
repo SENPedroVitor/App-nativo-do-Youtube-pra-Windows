@@ -1,0 +1,4 @@
+/target/
+*.old*.exe
+.DS_Store
+Thumbs.db
