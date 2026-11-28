@@ -8,6 +8,7 @@
 
   const FALLBACK_URL = "https://www.youtube.com/feed/subscriptions";
   const SVG_NS = "http://www.w3.org/2000/svg";
+  const IS_MUSIC = host === "music.youtube.com";
 
   // All module-level state & constants declared FIRST (zero TDZ risk)
   let shadowRoot = null;
@@ -135,23 +136,40 @@
       display: none !important;
     }
 
+    /* === YOUTUBE MUSIC INTEGRATION === */
+    html.yt-is-music ytmusic-nav-bar {
+      display: none !important;
+    }
+    html.yt-is-music ytmusic-app-layout {
+      --ytmusic-nav-bar-height: 0px !important;
+    }
+    html.yt-is-music ytmusic-app-layout #content,
+    html.yt-is-music ytmusic-browse-response,
+    html.yt-is-music ytmusic-search-page {
+      padding-top: 60px !important;
+    }
+    html.yt-is-music #guide-wrapper.ytmusic-app-layout,
+    html.yt-is-music ytmusic-guide-renderer {
+      padding-top: 56px !important;
+    }
+
     /* === FULL YOUTUBE LIGHT / DARK THEME TOKENS === */
-    html.yt-theme-light,
-    html.yt-theme-light body,
-    html.yt-theme-light ytd-app,
-    html.yt-theme-light #content.ytd-app,
-    html.yt-theme-light ytd-browse,
-    html.yt-theme-light ytd-watch-flexy,
-    html.yt-theme-light ytd-search,
-    html.yt-theme-light ytd-rich-grid-renderer,
-    html.yt-theme-light ytd-rich-item-renderer,
-    html.yt-theme-light ytd-video-renderer,
-    html.yt-theme-light ytd-grid-video-renderer,
-    html.yt-theme-light ytd-playlist-video-renderer,
-    html.yt-theme-light ytd-channel-renderer,
-    html.yt-theme-light ytd-watch-metadata,
-    html.yt-theme-light ytd-comments,
-    html.yt-theme-light tp-yt-paper-dialog {
+    html.yt-theme-light:not(.yt-is-music),
+    html.yt-theme-light:not(.yt-is-music) body,
+    html.yt-theme-light:not(.yt-is-music) ytd-app,
+    html.yt-theme-light:not(.yt-is-music) #content.ytd-app,
+    html.yt-theme-light:not(.yt-is-music) ytd-browse,
+    html.yt-theme-light:not(.yt-is-music) ytd-watch-flexy,
+    html.yt-theme-light:not(.yt-is-music) ytd-search,
+    html.yt-theme-light:not(.yt-is-music) ytd-rich-grid-renderer,
+    html.yt-theme-light:not(.yt-is-music) ytd-rich-item-renderer,
+    html.yt-theme-light:not(.yt-is-music) ytd-video-renderer,
+    html.yt-theme-light:not(.yt-is-music) ytd-grid-video-renderer,
+    html.yt-theme-light:not(.yt-is-music) ytd-playlist-video-renderer,
+    html.yt-theme-light:not(.yt-is-music) ytd-channel-renderer,
+    html.yt-theme-light:not(.yt-is-music) ytd-watch-metadata,
+    html.yt-theme-light:not(.yt-is-music) ytd-comments,
+    html.yt-theme-light:not(.yt-is-music) tp-yt-paper-dialog {
       --yt-spec-base-background: #ffffff !important;
       --yt-spec-raised-background: #ffffff !important;
       --yt-spec-menu-background: #ffffff !important;
@@ -1053,6 +1071,7 @@
   }
 
   function syncYouTubeTheme(theme) {
+    if (IS_MUSIC) return;
     const isLight = theme === "light";
     setPrefThemeCookie(isLight);
 
@@ -1918,15 +1937,16 @@
     const searchInput = el("input", {
       type: "text",
       className: "search-input",
-      placeholder: "Buscar no YouTube",
+      placeholder: IS_MUSIC ? "Buscar no YouTube Music" : "Buscar no YouTube",
     });
     searchInput.addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.key === "Enter") {
         const q = searchInput.value.trim();
         if (q) {
-          window.location.href =
-            "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+          window.location.href = IS_MUSIC
+            ? "https://music.youtube.com/search?q=" + encodeURIComponent(q)
+            : "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
           searchInput.blur();
         }
       }
@@ -2008,7 +2028,7 @@
       const cfg = window.__YT_APP_CONFIG__;
       if (!sr || !cfg || !refs.shell || !refs.tabsPill) return;
 
-      const isLight = cfg.bar_theme === "light";
+      const isLight = !IS_MUSIC && cfg.bar_theme === "light";
       refs.shell.classList.toggle("light", isLight);
       refs.shell.classList.toggle("lite", !!cfg.lite_ui_mode);
 
@@ -2052,7 +2072,8 @@
   function applyConfig(cfg) {
     if (!cfg || !document.documentElement) return;
     const cl = document.documentElement.classList;
-    cl.toggle("yt-hide-sidebar", !!cfg.hide_sidebar);
+    cl.toggle("yt-is-music", IS_MUSIC);
+    cl.toggle("yt-hide-sidebar", !IS_MUSIC && !!cfg.hide_sidebar);
     cl.toggle("yt-hide-recs", !!cfg.hide_watch_recommendations);
     cl.toggle("yt-hide-home", !!cfg.hide_home_feed);
     cl.toggle("yt-auto-theater", !!cfg.auto_theater_mode);

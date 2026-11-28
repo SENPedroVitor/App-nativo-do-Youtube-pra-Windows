@@ -5,7 +5,8 @@ Aplicativo desktop nativo e leve para Windows (~1,1 MB de executável) escrito e
 ## Recursos
 
 - **Veto total aos Shorts**: oculta botão/aba Shorts, prateleiras e cards em todos os feeds, e redireciona automaticamente qualquer link `/shorts/...` para **Inscrições**.
-- **Barra superior flutuante (vidro fosco)**: substitui a barra e a sidebar originais do YouTube com abas customizáveis (**Inscrições**, **Assistir mais tarde**, **Histórico**, **Playlists**, **Canais** + páginas personalizadas), botão de Modo Cinema, busca integrada, alternância de tema e menu de perfil.
+- **Barra superior flutuante (vidro fosco)**: substitui a barra e a sidebar originais do YouTube com abas customizáveis (**Inscrições**, **Assistir mais tarde**, **Histórico**, **Playlists**, **Canais**, **YouTube Music** + páginas personalizadas), botão de Modo Cinema, busca integrada, alternância de tema e menu de perfil — e se **oculta automaticamente ao assistir um vídeo**, reaparecendo ao levar o mouse ao topo da tela.
+- **YouTube Music integrado**: aba dedicada logo após **Canais** compartilhando sua mesma sessão Google/Premium, com busca própria para músicas e tema escuro nativo preservado.
 - **Inscrições unificadas**: remove os blocos **"Mais recentes"**, **"Todas as inscrições"**, **"Mais relevantes"** e o botão **"Mostrar mais"**, exibindo todos os vídeos das suas inscrições numa grade contínua e limpa.
 - **Modo Foco & Modo Cinema automático**: abre direto em **Inscrições**, oculta o feed algorítmico da Home, remove indicações laterais e telas finais na página do vídeo e abre vídeos automaticamente em modo cinema amplo.
 - **Modo Claro e Escuro completos**: alterna simultaneamente o YouTube (com contraste total nos títulos e textos), a barra flutuante e a barra de título nativa do Windows.

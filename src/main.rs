@@ -240,7 +240,7 @@ New-Item -Path $regPath -Force | Out-Null
 Set-ItemProperty -Path $regPath -Name 'DisplayName' -Value 'YouTube Desktop (Sem Shorts)'
 Set-ItemProperty -Path $regPath -Name 'DisplayIcon' -Value "$target,0"
 Set-ItemProperty -Path $regPath -Name 'Publisher' -Value 'SENPedroVitor'
-Set-ItemProperty -Path $regPath -Name 'DisplayVersion' -Value '0.7.0'
+Set-ItemProperty -Path $regPath -Name 'DisplayVersion' -Value '0.8.0'
 Set-ItemProperty -Path $regPath -Name 'InstallLocation' -Value $dir
 Set-ItemProperty -Path $regPath -Name 'NoModify' -Value 1 -Type DWord
 Set-ItemProperty -Path $regPath -Name 'NoRepair' -Value 1 -Type DWord

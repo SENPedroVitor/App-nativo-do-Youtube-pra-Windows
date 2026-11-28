@@ -49,7 +49,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "Set-ItemProperty -Path $reg -Name 'DisplayName' -Value 'YouTube Desktop (Sem Shorts)';" ^
   "Set-ItemProperty -Path $reg -Name 'DisplayIcon' -Value \"$dst,0\";" ^
   "Set-ItemProperty -Path $reg -Name 'Publisher' -Value 'SENPedroVitor';" ^
-  "Set-ItemProperty -Path $reg -Name 'DisplayVersion' -Value '0.7.0';" ^
+  "Set-ItemProperty -Path $reg -Name 'DisplayVersion' -Value '0.8.0';" ^
   "Set-ItemProperty -Path $reg -Name 'InstallLocation' -Value $installDir;" ^
   "Set-ItemProperty -Path $reg -Name 'NoModify' -Value 1 -Type DWord;" ^
   "Set-ItemProperty -Path $reg -Name 'NoRepair' -Value 1 -Type DWord;" ^

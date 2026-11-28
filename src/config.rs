@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-const CURRENT_CONFIG_VERSION: u32 = 5;
+const CURRENT_CONFIG_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TabConfig {
@@ -98,6 +98,13 @@ impl Default for AppConfig {
                     custom: false,
                 },
                 TabConfig {
+                    id: "music".into(),
+                    label: "YouTube Music".into(),
+                    url: "https://music.youtube.com/".into(),
+                    enabled: true,
+                    custom: false,
+                },
+                TabConfig {
                     id: "liked".into(),
                     label: "Gostei".into(),
                     url: "https://www.youtube.com/playlist?list=LL".into(),
@@ -136,11 +143,27 @@ impl AppConfig {
                         upgraded.save();
                         return upgraded;
                     }
-                    // Upgrade v3/v4 -> v5: apply new opt-out/opt-in defaults cleanly
-                    cfg.block_live_chat = true;
-                    cfg.block_hover_previews = cfg.low_memory_mode;
-                    cfg.lazy_comments = true;
-                    cfg.block_telemetry = true;
+                    // Upgrade v3/v4 -> v5/v6: apply new defaults & insert YouTube Music after Canais
+                    if cfg.config_version < 5 {
+                        cfg.block_live_chat = true;
+                        cfg.block_hover_previews = cfg.low_memory_mode;
+                        cfg.lazy_comments = true;
+                        cfg.block_telemetry = true;
+                    }
+                    if !cfg.tabs.iter().any(|t| t.id == "music") {
+                        let music_tab = TabConfig {
+                            id: "music".into(),
+                            label: "YouTube Music".into(),
+                            url: "https://music.youtube.com/".into(),
+                            enabled: true,
+                            custom: false,
+                        };
+                        if let Some(pos) = cfg.tabs.iter().position(|t| t.id == "channels") {
+                            cfg.tabs.insert(pos + 1, music_tab);
+                        } else {
+                            cfg.tabs.push(music_tab);
+                        }
+                    }
                     cfg.config_version = CURRENT_CONFIG_VERSION;
                     cfg.save();
                     return cfg;
