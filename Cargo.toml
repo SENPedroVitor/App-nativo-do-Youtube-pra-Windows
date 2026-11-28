@@ -1,6 +1,6 @@
 [package]
 name = "youtube-no-shorts"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 description = "Native Windows YouTube desktop app with Shorts blocked, customizable top bar, and preloaded tabs"
 

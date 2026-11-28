@@ -626,6 +626,15 @@ fn main() -> wry::Result<()> {
 
                     enforce_tab_limit(&mut tab_webviews, &mut tab_lru, &active_tab_id, limit);
                     push_config_to_tabs(&tab_webviews, &cfg);
+
+                    if theme_changed {
+                        // Reload tabs after PREF cookie is updated so YouTube SSR renders native Light/Dark tokens
+                        for wv in tab_webviews.values() {
+                            let _ = wv.evaluate_script(
+                                "setTimeout(() => window.location.reload(), 60);",
+                            );
+                        }
+                    }
                 }
             },
             Event::WindowEvent {

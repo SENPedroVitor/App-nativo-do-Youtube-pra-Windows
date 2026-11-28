@@ -11,8 +11,8 @@
 
   // All module-level state & constants declared FIRST (zero TDZ risk)
   let shadowRoot = null;
-  let settingsOpen = false;
-  let activeModalTab = "profile"; // "profile" | "settings" | "system"
+  let popoverOpen = false;
+  let popoverView = "main"; // "main" | "focus" | "tabs" | "system"
   let sweepScheduled = false;
   let themeObserverAttached = false;
   let lastAvatarSrc = "";
@@ -34,7 +34,7 @@
     }
     ytd-page-manager#page-manager {
       margin-top: 0 !important;
-      padding-top: 66px !important;
+      padding-top: 64px !important;
     }
     ytd-watch-flexy[fullscreen] {
       padding-top: 0 !important;
@@ -48,16 +48,71 @@
       display: none !important;
     }
 
-    /* === FULL YOUTUBE LIGHT / DARK THEME SYNC === */
+    /* === FULL YOUTUBE LIGHT / DARK THEME TOKENS (CRISP CONTRAST ALWAYS) === */
     html.yt-theme-light,
     html.yt-theme-light body,
     html.yt-theme-light ytd-app,
     html.yt-theme-light #content.ytd-app,
     html.yt-theme-light ytd-browse,
-    html.yt-theme-light ytd-watch-flexy {
+    html.yt-theme-light ytd-watch-flexy,
+    html.yt-theme-light ytd-search,
+    html.yt-theme-light ytd-rich-grid-renderer,
+    html.yt-theme-light ytd-rich-item-renderer,
+    html.yt-theme-light ytd-video-renderer,
+    html.yt-theme-light ytd-grid-video-renderer,
+    html.yt-theme-light ytd-playlist-video-renderer,
+    html.yt-theme-light ytd-channel-renderer,
+    html.yt-theme-light ytd-watch-metadata,
+    html.yt-theme-light ytd-comments,
+    html.yt-theme-light tp-yt-paper-dialog {
+      --yt-spec-base-background: #ffffff !important;
+      --yt-spec-raised-background: #ffffff !important;
+      --yt-spec-menu-background: #ffffff !important;
+      --yt-spec-inverted-background: #0f0f0f !important;
+      --yt-spec-additive-background: rgba(0, 0, 0, 0.05) !important;
+      --yt-spec-outline: rgba(0, 0, 0, 0.1) !important;
+      --yt-spec-text-primary: #0f0f0f !important;
+      --yt-spec-text-secondary: #606060 !important;
+      --yt-spec-text-disabled: #909090 !important;
+      --yt-spec-text-primary-inverse: #ffffff !important;
+      --yt-spec-call-to-action: #065fd4 !important;
+      --yt-spec-icon-active-other: #0f0f0f !important;
+      --yt-spec-icon-inactive: #606060 !important;
+      --yt-spec-icon-disabled: #909090 !important;
+      --yt-spec-badge-chip-background: rgba(0, 0, 0, 0.05) !important;
+      --yt-spec-button-chip-background-hover: rgba(0, 0, 0, 0.1) !important;
+      --yt-spec-10-percent-layer: rgba(0, 0, 0, 0.1) !important;
+      --yt-spec-general-background-a: #f9f9f9 !important;
+      --yt-spec-general-background-b: #f1f1f1 !important;
+      --yt-spec-general-background-c: #e5e5e5 !important;
+      --yt-spec-brand-background-solid: #ffffff !important;
+      --yt-spec-brand-background-primary: rgba(255, 255, 255, 0.98) !important;
+      --yt-spec-brand-background-secondary: rgba(255, 255, 255, 0.95) !important;
       background-color: #ffffff !important;
       color-scheme: light !important;
     }
+    html.yt-theme-light #video-title,
+    html.yt-theme-light #video-title yt-formatted-string,
+    html.yt-theme-light a#video-title-link,
+    html.yt-theme-light a#video-title,
+    html.yt-theme-light h3.ytd-rich-grid-media a,
+    html.yt-theme-light .yt-lockup-metadata-view-model-wiz__title,
+    html.yt-theme-light .yt-lockup-metadata-view-model__title,
+    html.yt-theme-light ytd-watch-metadata h1,
+    html.yt-theme-light ytd-watch-metadata yt-formatted-string,
+    html.yt-theme-light #author-text,
+    html.yt-theme-light #content-text {
+      color: #0f0f0f !important;
+    }
+    html.yt-theme-light #metadata-line,
+    html.yt-theme-light #metadata-line span,
+    html.yt-theme-light ytd-channel-name,
+    html.yt-theme-light ytd-channel-name a,
+    html.yt-theme-light .yt-content-metadata-view-model-wiz__metadata-text,
+    html.yt-theme-light .yt-content-metadata-view-model__metadata-text {
+      color: #606060 !important;
+    }
+
     html.yt-theme-dark,
     html.yt-theme-dark body,
     html.yt-theme-dark ytd-app,
@@ -66,7 +121,35 @@
       color-scheme: dark !important;
     }
 
-    /* === OPTION: LITE UI MODE (DISABLE HEAVY HOVER VIDEO PREVIEWS & ANIMATIONS) === */
+    /* === UNIFIED SUBSCRIPTIONS PAGE (NO "Mais recentes", "Todas as inscrições", "Mais relevantes", "Mostrar mais") === */
+    ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer > #header,
+    ytd-browse[page-subtype="subscriptions"] ytd-shelf-renderer #title-container,
+    ytd-browse[page-subtype="subscriptions"] ytd-shelf-renderer #menu,
+    ytd-browse[page-subtype="subscriptions"] ytd-rich-shelf-renderer #rich-shelf-header,
+    ytd-browse[page-subtype="subscriptions"] ytd-rich-shelf-renderer #button-container,
+    ytd-browse[page-subtype="subscriptions"] ytd-rich-shelf-renderer #show-more-button,
+    ytd-browse[page-subtype="subscriptions"] ytd-rich-shelf-renderer #more-button,
+    ytd-browse[page-subtype="subscriptions"] ytd-rich-shelf-renderer .more-button,
+    ytd-browse[page-subtype="subscriptions"] ytd-button-renderer:has(a[href="/feed/channels"]),
+    ytd-browse[page-subtype="subscriptions"] a[href="/feed/channels"] {
+      display: none !important;
+    }
+    ytd-browse[page-subtype="subscriptions"] ytd-rich-section-renderer,
+    ytd-browse[page-subtype="subscriptions"] ytd-rich-shelf-renderer,
+    ytd-browse[page-subtype="subscriptions"] ytd-rich-shelf-renderer #dismissible {
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      border-top: none !important;
+      border-bottom: none !important;
+    }
+    ytd-browse[page-subtype="subscriptions"] ytd-rich-shelf-renderer #contents {
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+    }
+
+    /* === OPTION: LITE UI MODE === */
     html.yt-lite-ui ytd-moving-thumbnail-renderer,
     html.yt-lite-ui ytd-video-preview,
     html.yt-lite-ui #video-preview,
@@ -146,11 +229,11 @@
       padding-right: var(--ytd-margin-6x, 24px) !important;
     }
 
-    /* === OPTION: AUTO THEATER MODE (CLEAN VIDEO PLAYER FEEL) === */
+    /* === OPTION: AUTO THEATER MODE === */
     html.yt-auto-theater ytd-watch-flexy[theater]:not([fullscreen]) #full-bleed-container,
     html.yt-auto-theater ytd-watch-flexy[theater]:not([fullscreen]) #player-full-bleed-container {
-      height: calc(100vh - 84px) !important;
-      max-height: calc(100vh - 84px) !important;
+      height: calc(100vh - 82px) !important;
+      max-height: calc(100vh - 82px) !important;
       min-height: 480px !important;
       background: #000 !important;
     }
@@ -192,55 +275,50 @@
     }
 
     .dock-shell {
-      --pill-bg: rgba(34, 34, 40, 0.78);
-      --pill-lite-bg: #1e1e24;
-      --pill-border: rgba(255, 255, 255, 0.16);
-      --pill-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-      --pill-text: #f3f3f5;
-      --pill-muted: rgba(243, 243, 245, 0.68);
-      --pill-hover: rgba(255, 255, 255, 0.12);
-      --pill-active-bg: rgba(255, 255, 255, 0.22);
+      --pill-bg: rgba(28, 28, 32, 0.76);
+      --pill-lite-bg: #1c1c20;
+      --pill-border: rgba(255, 255, 255, 0.10);
+      --pill-shadow: 0 2px 12px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --pill-text: #f2f2f5;
+      --pill-muted: rgba(242, 242, 245, 0.62);
+      --pill-hover: rgba(255, 255, 255, 0.09);
+      --pill-active-bg: rgba(255, 255, 255, 0.16);
       --pill-active-text: #ffffff;
-      --divider: rgba(255, 255, 255, 0.14);
-      --modal-bg: rgba(22, 22, 26, 0.94);
-      --card-bg: rgba(255, 255, 255, 0.055);
-      --input-bg: rgba(0, 0, 0, 0.35);
+      --divider: rgba(255, 255, 255, 0.10);
+      --pop-bg: rgba(26, 26, 30, 0.90);
+      --pop-shadow: 0 12px 36px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.2);
+      --input-bg: rgba(255, 255, 255, 0.06);
       --accent: #ff0033;
-      --danger-bg: rgba(255, 59, 48, 0.14);
-      --danger-text: #ff6b6b;
+      --danger: #ff6b6b;
       display: block;
       width: 100%;
     }
 
     .dock-shell.light {
-      --pill-bg: rgba(255, 255, 255, 0.80);
-      --pill-lite-bg: #f4f4f7;
-      --pill-border: rgba(0, 0, 0, 0.08);
-      --pill-shadow: 0 6px 24px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      --pill-bg: rgba(255, 255, 255, 0.84);
+      --pill-lite-bg: #f6f6f8;
+      --pill-border: rgba(0, 0, 0, 0.07);
+      --pill-shadow: 0 2px 10px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
       --pill-text: #141416;
-      --pill-muted: #575760;
-      --pill-hover: rgba(0, 0, 0, 0.06);
-      --pill-active-bg: rgba(0, 0, 0, 0.09);
+      --pill-muted: #606068;
+      --pill-hover: rgba(0, 0, 0, 0.055);
+      --pill-active-bg: rgba(0, 0, 0, 0.085);
       --pill-active-text: #000000;
-      --divider: rgba(0, 0, 0, 0.10);
-      --modal-bg: rgba(250, 250, 252, 0.96);
-      --card-bg: rgba(0, 0, 0, 0.04);
-      --input-bg: rgba(255, 255, 255, 0.95);
+      --divider: rgba(0, 0, 0, 0.08);
+      --pop-bg: rgba(255, 255, 255, 0.94);
+      --pop-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
+      --input-bg: rgba(0, 0, 0, 0.045);
       --accent: #e6002e;
-      --danger-bg: rgba(220, 38, 38, 0.10);
-      --danger-text: #dc2626;
+      --danger: #d93025;
     }
 
-    .dock-shell.lite .pill {
+    .dock-shell.lite .pill,
+    .dock-shell.lite .popover {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
       background: var(--pill-lite-bg) !important;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.20) !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
       transition: none !important;
-    }
-    .dock-shell.lite .modal-backdrop {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
     }
 
     .floating-bar {
@@ -248,7 +326,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 12px 16px 6px;
+      padding: 12px 18px 6px;
       width: 100%;
       box-sizing: border-box;
     }
@@ -257,27 +335,34 @@
       pointer-events: auto;
       display: inline-flex;
       align-items: center;
-      height: 40px;
-      padding: 4px;
+      height: 38px;
+      padding: 3px;
       border-radius: 999px;
       background: var(--pill-bg);
       border: 1px solid var(--pill-border);
       box-shadow: var(--pill-shadow);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
       box-sizing: border-box;
-      transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
 
-    .left-group { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .center-group { display: flex; align-items: center; justify-content: center; min-width: 0; flex: 1; }
-    .right-group { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-
-    .nav-pill { padding: 4px 5px; gap: 2px; }
+    .center-group {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      flex: 1;
+    }
+    .right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
 
     .icon-btn {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       border-radius: 999px;
       border: none;
       background: transparent;
@@ -288,22 +373,22 @@
       cursor: pointer;
       padding: 0;
       overflow: hidden;
-      transition: background 0.14s, color 0.14s;
+      transition: background 0.13s ease, color 0.13s ease;
     }
     .icon-btn:hover { background: var(--pill-hover); }
     .icon-btn svg {
-      width: 17px;
-      height: 17px;
+      width: 16px;
+      height: 16px;
       stroke: currentColor;
       fill: none;
-      stroke-width: 2;
+      stroke-width: 1.9;
       stroke-linecap: round;
       stroke-linejoin: round;
     }
     .icon-btn.fill-svg svg { fill: currentColor; stroke: none; }
     .avatar-mini {
-      width: 26px;
-      height: 26px;
+      width: 24px;
+      height: 24px;
       border-radius: 999px;
       object-fit: cover;
       display: block;
@@ -311,7 +396,7 @@
 
     .v-sep {
       width: 1px;
-      height: 18px;
+      height: 16px;
       background: var(--divider);
       margin: 0 2px;
       flex-shrink: 0;
@@ -321,23 +406,23 @@
       max-width: 100%;
       overflow-x: auto;
       scrollbar-width: none;
-      padding: 4px 5px;
+      padding: 3px 4px;
       gap: 2px;
     }
     .tabs-pill::-webkit-scrollbar { display: none; }
 
     .tab-btn {
-      height: 32px;
-      padding: 0 14px;
+      height: 30px;
+      padding: 0 13px;
       border-radius: 999px;
       border: none;
       background: transparent;
       color: var(--pill-text);
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
-      transition: background 0.14s, color 0.14s;
+      transition: background 0.13s ease, color 0.13s ease;
       font-family: inherit;
     }
     .tab-btn:hover { background: var(--pill-hover); }
@@ -347,18 +432,18 @@
       font-weight: 600;
     }
 
-    .circle-pill { width: 40px; height: 40px; padding: 0; justify-content: center; }
+    .circle-pill { width: 38px; height: 38px; padding: 0; justify-content: center; }
 
     .search-pill {
-      padding: 0 14px;
+      padding: 0 13px;
       gap: 8px;
-      width: 230px;
-      transition: width 0.2s ease, background 0.18s ease;
+      width: 220px;
+      transition: width 0.2s ease, background 0.16s ease;
     }
-    .search-pill:focus-within { width: 290px; }
+    .search-pill:focus-within { width: 280px; }
     .search-pill svg {
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       stroke: var(--pill-muted);
       fill: none;
       stroke-width: 2;
@@ -369,153 +454,69 @@
       outline: none;
       background: transparent;
       color: var(--pill-text);
-      font-size: 13.5px;
+      font-size: 13px;
       font-family: inherit;
       width: 100%;
     }
     .search-input::placeholder { color: var(--pill-muted); }
 
-    .actions-pill { padding: 4px 6px; gap: 4px; }
+    .actions-pill { padding: 3px 5px; gap: 3px; }
 
-    /* Toast notification */
-    .toast {
-      position: fixed;
-      bottom: 22px;
-      left: 50%;
-      transform: translateX(-50%) translateY(16px);
-      opacity: 0;
-      pointer-events: none;
-      background: var(--modal-bg);
-      color: var(--pill-text);
-      border: 1px solid var(--pill-border);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
-      padding: 11px 18px;
-      border-radius: 14px;
-      font-size: 13px;
-      max-width: 560px;
-      text-align: center;
-      line-height: 1.4;
-      transition: opacity 0.18s ease, transform 0.18s ease;
-      z-index: 2147483647;
-    }
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    /* Modal Backdrop & Card */
-    .modal-backdrop {
+    /* Sleek Floating Popover (replaces bulky full-screen modal) */
+    .click-catcher {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.50);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
       pointer-events: auto;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      box-sizing: border-box;
-    }
-    .modal-backdrop.open { display: flex; }
-
-    .modal {
-      width: 100%;
-      max-width: 660px;
-      max-height: 86vh;
-      overflow-y: auto;
-      background: var(--modal-bg);
-      color: var(--pill-text);
-      border: 1px solid var(--pill-border);
-      border-radius: 22px;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
-      padding: 22px 24px;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .modal-tabs {
-      display: inline-flex;
-      background: var(--card-bg);
-      border: 1px solid var(--pill-border);
-      border-radius: 999px;
-      padding: 3px;
-      gap: 3px;
-    }
-    .modal-tab-btn {
-      padding: 6px 14px;
-      border-radius: 999px;
-      border: none;
       background: transparent;
-      color: var(--pill-muted);
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      font-family: inherit;
-      transition: background 0.14s, color 0.14s;
     }
-    .modal-tab-btn.active {
-      background: var(--pill-active-bg);
-      color: var(--pill-active-text);
-    }
-    .close-btn {
-      padding: 6px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--pill-border);
-      background: var(--card-bg);
+    .click-catcher.open { display: block; }
+
+    .popover {
+      display: none;
+      position: fixed;
+      top: 58px;
+      right: 18px;
+      width: 320px;
+      max-height: calc(100vh - 76px);
+      overflow-y: auto;
+      pointer-events: auto;
+      background: var(--pop-bg);
       color: var(--pill-text);
-      font-size: 12.5px;
-      cursor: pointer;
-      font-family: inherit;
-    }
-    .close-btn:hover { background: var(--pill-hover); }
-
-    .pane { display: none; flex-direction: column; gap: 14px; }
-    .pane.active { display: flex; }
-
-    .section {
-      background: var(--card-bg);
       border: 1px solid var(--pill-border);
-      border-radius: 14px;
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+      border-radius: 16px;
+      box-shadow: var(--pop-shadow);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      padding: 8px;
+      box-sizing: border-box;
+      scrollbar-width: thin;
     }
-    .sec-title {
-      margin: 0;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--pill-muted);
+    .popover.open {
+      display: block;
+      animation: popIn 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    /* Profile Card */
-    .profile-hero {
+    .pop-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 10px;
+      padding: 8px 8px 10px;
     }
-    .profile-hero-left {
+    .pop-head-left {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
       min-width: 0;
     }
-    .profile-avatar-lg {
-      width: 48px;
-      height: 48px;
+    .pop-avatar {
+      width: 36px;
+      height: 36px;
       border-radius: 999px;
       background: var(--pill-active-bg);
       display: flex;
@@ -523,180 +524,212 @@
       justify-content: center;
       overflow: hidden;
       flex-shrink: 0;
-      border: 1px solid var(--pill-border);
     }
-    .profile-avatar-lg img { width: 100%; height: 100%; object-fit: cover; }
-    .profile-avatar-lg svg { width: 24px; height: 24px; stroke: var(--pill-text); fill: none; stroke-width: 2; }
-    .profile-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-    .profile-status {
-      font-size: 15px;
+    .pop-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .pop-avatar svg { width: 18px; height: 18px; stroke: var(--pill-text); fill: none; stroke-width: 1.9; }
+    .pop-user-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .pop-user-title {
+      font-size: 13.5px;
       font-weight: 600;
-      color: var(--pill-text);
       display: flex;
       align-items: center;
-      gap: 8px;
-    }
-    .premium-badge {
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--accent);
-      color: #fff;
-      letter-spacing: 0.02em;
-    }
-    .profile-sub { font-size: 12px; color: var(--pill-muted); }
-
-    .profile-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-    .profile-action {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px solid var(--pill-border);
-      background: var(--card-bg);
-      color: var(--pill-text);
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      text-align: left;
-      font-family: inherit;
-      transition: background 0.14s;
-    }
-    .profile-action:hover { background: var(--pill-hover); }
-    .profile-action.primary {
-      background: var(--accent);
-      color: #fff;
-      border-color: transparent;
-      justify-content: center;
-      grid-column: span 2;
-      font-weight: 600;
-      padding: 12px;
-    }
-    .profile-action.danger {
-      background: var(--danger-bg);
-      color: var(--danger-text);
-      border-color: transparent;
-    }
-    .profile-action svg {
-      width: 16px;
-      height: 16px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      flex-shrink: 0;
-    }
-
-    .seg-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .seg-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .seg-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .seg-opt {
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--pill-border);
-      background: var(--card-bg);
-      color: var(--pill-text);
-      font-size: 12.5px;
-      font-weight: 500;
-      cursor: pointer;
-      font-family: inherit;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       gap: 6px;
-      text-align: center;
     }
-    .seg-opt:hover { background: var(--pill-hover); }
-    .seg-opt.active {
-      background: var(--pill-active-bg);
-      border-color: var(--accent);
+    .pop-user-sub { font-size: 11.5px; color: var(--pill-muted); }
+    .prem-dot {
+      font-size: 10px;
       font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 0, 51, 0.14);
+      color: var(--accent);
     }
 
-    .mem-bar-row {
+    .pop-subhead {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 4px 8px;
+    }
+    .pop-subhead-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--pill-text);
+    }
+
+    .h-sep {
+      height: 1px;
+      background: var(--divider);
+      margin: 6px 4px;
+    }
+
+    .menu-item {
+      width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--card-bg);
-      border: 1px solid var(--pill-border);
+      gap: 10px;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--pill-text);
+      font-size: 13px;
+      font-weight: 450;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      transition: background 0.12s ease;
     }
-    .mem-stat-label { font-size: 13px; font-weight: 600; }
-    .mem-stat-sub { font-size: 11.5px; color: var(--pill-muted); }
+    .menu-item:hover { background: var(--pill-hover); }
+    .menu-item.danger { color: var(--danger); }
+    .menu-item.primary {
+      background: var(--accent);
+      color: #fff;
+      justify-content: center;
+      font-weight: 600;
+      margin: 4px 0;
+    }
+    .menu-item.primary:hover { opacity: 0.92; }
+    .menu-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .menu-item svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.82;
+      flex-shrink: 0;
+    }
+    .chev {
+      opacity: 0.45;
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .pop-group-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--pill-muted);
+      padding: 6px 10px 4px;
+    }
 
     .toggle-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
+      padding: 7px 10px;
+      border-radius: 10px;
     }
-    .toggle-text { display: flex; flex-direction: column; gap: 2px; }
-    .toggle-name { font-size: 13.5px; font-weight: 500; }
-    .toggle-desc { font-size: 11.5px; color: var(--pill-muted); }
+    .toggle-row:hover { background: var(--pill-hover); }
+    .toggle-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .toggle-name { font-size: 12.5px; font-weight: 500; }
+    .toggle-desc { font-size: 11px; color: var(--pill-muted); line-height: 1.3; }
 
-    .switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+    .switch { position: relative; width: 34px; height: 20px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
       position: absolute;
       inset: 0;
-      background: rgba(128, 128, 128, 0.4);
+      background: rgba(128, 128, 128, 0.36);
       border-radius: 999px;
       cursor: pointer;
-      transition: background 0.16s;
+      transition: background 0.15s;
     }
     .slider::before {
       content: "";
       position: absolute;
-      width: 16px;
-      height: 16px;
+      width: 14px;
+      height: 14px;
       left: 3px;
       top: 3px;
       background: #fff;
       border-radius: 50%;
-      transition: transform 0.16s;
+      transition: transform 0.15s;
     }
     .switch input:checked + .slider { background: var(--accent); }
-    .switch input:checked + .slider::before { transform: translateX(18px); }
+    .switch input:checked + .slider::before { transform: translateX(14px); }
 
-    .tab-cfg-list { display: flex; flex-direction: column; gap: 7px; }
+    .seg-bar {
+      display: flex;
+      gap: 4px;
+      padding: 3px;
+      margin: 4px 8px 6px;
+      background: var(--input-bg);
+      border-radius: 10px;
+    }
+    .seg-opt {
+      flex: 1;
+      padding: 6px 6px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--pill-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .seg-opt.active {
+      background: var(--pill-active-bg);
+      color: var(--pill-active-text);
+      font-weight: 600;
+    }
+
+    .mem-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      margin: 2px 4px 6px;
+      border-radius: 10px;
+      background: var(--input-bg);
+      font-size: 12px;
+    }
+    .mini-pill-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--pill-border);
+      background: transparent;
+      color: var(--pill-text);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .mini-pill-btn:hover { background: var(--pill-hover); }
+
     .tab-cfg-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 7px 10px;
-      border-radius: 10px;
-      background: var(--card-bg);
+      padding: 6px 8px;
+      border-radius: 9px;
     }
-    .tab-cfg-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+    .tab-cfg-row:hover { background: var(--pill-hover); }
+    .tab-cfg-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
     .tab-cfg-left input[type="checkbox"] {
-      width: 15px;
-      height: 15px;
+      width: 14px;
+      height: 14px;
       accent-color: var(--accent);
       cursor: pointer;
     }
-    .tab-cfg-meta { display: flex; flex-direction: column; min-width: 0; }
-    .tab-cfg-lbl { font-size: 13px; font-weight: 500; }
-    .tab-cfg-url {
-      font-size: 11px;
-      color: var(--pill-muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .tab-cfg-btns { display: flex; gap: 4px; }
+    .tab-cfg-lbl { font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tab-cfg-btns { display: flex; gap: 3px; }
     .mini-btn {
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
       border-radius: 6px;
       border: 1px solid var(--pill-border);
       background: transparent;
@@ -706,30 +739,58 @@
     }
     .mini-btn:hover { background: var(--pill-hover); }
 
-    .add-row { display: flex; gap: 8px; }
-    .add-row input {
+    .add-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px 8px 4px;
+    }
+    .add-col input {
       background: var(--input-bg);
       border: 1px solid var(--pill-border);
-      border-radius: 10px;
+      border-radius: 9px;
       padding: 7px 10px;
       color: var(--pill-text);
-      font-size: 12.5px;
+      font-size: 12px;
       outline: none;
       font-family: inherit;
     }
-    .add-row input.in-name { width: 145px; }
-    .add-row input.in-url { flex: 1; }
     .add-btn {
-      padding: 7px 14px;
-      border-radius: 10px;
+      padding: 7px 12px;
+      border-radius: 9px;
       border: none;
       background: var(--accent);
       color: #fff;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       font-family: inherit;
     }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      opacity: 0;
+      pointer-events: none;
+      background: var(--pop-bg);
+      color: var(--pill-text);
+      border: 1px solid var(--pill-border);
+      box-shadow: var(--pop-shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      max-width: 520px;
+      text-align: center;
+      line-height: 1.4;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      z-index: 2147483647;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   `;
 
   function sendIpc(payload) {
@@ -755,8 +816,8 @@
   window.__YT_NOTIFY__ = showToast;
   window.__YT_SET_MEM_STATS__ = function (stats) {
     window.__YT_MEM_STATS__ = stats;
-    if (settingsOpen && activeModalTab === "system") {
-      renderSystemPane();
+    if (popoverOpen && popoverView === "system") {
+      renderPopover();
     }
   };
 
@@ -980,8 +1041,8 @@
     } else {
       refs.btnProfile.replaceChildren(userIconSvg());
     }
-    if (settingsOpen && activeModalTab === "profile") {
-      renderProfilePane();
+    if (popoverOpen && popoverView === "main") {
+      renderPopover();
     }
   }
 
@@ -1006,42 +1067,16 @@
     }
   }
 
-  function buildToggleRow(id, name, desc, cfgKey, onCustomToggle) {
-    const input = el("input", {
-      type: "checkbox",
-      id,
-      onChange: (e) => {
-        const cfg = window.__YT_APP_CONFIG__;
-        if (!cfg) return;
-        if (onCustomToggle) {
-          onCustomToggle(cfg, e.target.checked);
-        } else {
-          cfg[cfgKey] = e.target.checked;
-        }
-        saveConfig(cfg);
-      },
-    });
-    refs[cfgKey] = input;
-    return el("div", { className: "toggle-row" }, [
-      el("div", { className: "toggle-text" }, [
-        el("span", { className: "toggle-name", text: name }),
-        el("span", { className: "toggle-desc", text: desc }),
-      ]),
-      el("label", { className: "switch" }, [input, el("span", { className: "slider" })]),
-    ]);
+  function closePopover() {
+    popoverOpen = false;
+    popoverView = "main";
+    if (refs.popover) refs.popover.classList.remove("open");
+    if (refs.catcher) refs.catcher.classList.remove("open");
   }
 
-  function setModalTab(tabName) {
-    activeModalTab = tabName;
-    if (refs.tabBtnProfile) refs.tabBtnProfile.classList.toggle("active", tabName === "profile");
-    if (refs.tabBtnSettings) refs.tabBtnSettings.classList.toggle("active", tabName === "settings");
-    if (refs.tabBtnSystem) refs.tabBtnSystem.classList.toggle("active", tabName === "system");
-    if (refs.paneProfile) refs.paneProfile.classList.toggle("active", tabName === "profile");
-    if (refs.paneSettings) refs.paneSettings.classList.toggle("active", tabName === "settings");
-    if (refs.paneSystem) refs.paneSystem.classList.toggle("active", tabName === "system");
-    if (tabName === "profile") renderProfilePane();
-    else if (tabName === "settings") renderSettingsPane();
-    else renderSystemPane();
+  function navigateAndClose(url) {
+    closePopover();
+    window.location.href = url;
   }
 
   function setTheme(theme) {
@@ -1051,321 +1086,492 @@
     saveConfig(cfg);
   }
 
-  function navigateAndClose(url) {
-    settingsOpen = false;
-    if (refs.backdrop) refs.backdrop.classList.remove("open");
-    window.location.href = url;
+  function makeToggle(name, desc, checked, onChange) {
+    return el("div", { className: "toggle-row" }, [
+      el("div", { className: "toggle-text" }, [
+        el("span", { className: "toggle-name", text: name }),
+        desc ? el("span", { className: "toggle-desc", text: desc }) : null,
+      ]),
+      el("label", { className: "switch" }, [
+        el("input", { type: "checkbox", checked: !!checked, onChange }),
+        el("span", { className: "slider" }),
+      ]),
+    ]);
   }
 
-  function renderProfilePane() {
-    if (!refs.paneProfile) return;
-    const cfg = window.__YT_APP_CONFIG__ || { bar_theme: "dark" };
-    const info = detectAccountInfo();
-
-    const avatarBox = el(
-      "div",
-      { className: "profile-avatar-lg" },
-      info.avatarSrc ? el("img", { src: info.avatarSrc, alt: "Avatar" }) : userIconSvg()
-    );
-
-    const statusLine = el("div", { className: "profile-status" }, [
-      info.loggedIn ? "Conta Google conectada" : "Não conectado",
-      info.isPremium ? el("span", { className: "premium-badge", text: "Premium" }) : null,
-    ]);
-
-    const subText = el("span", {
-      className: "profile-sub",
-      text: info.loggedIn
-        ? "Gerencie seu perfil, conta YouTube, assinatura e preferências."
-        : "Entre na sua conta Google para sincronizar inscrições e YouTube Premium.",
-    });
-
-    const reloadAllBtn = el("button", {
-      className: "close-btn",
-      text: "Recarregar abas",
-      title: "Atualiza todas as abas carregadas (útil após trocar de conta)",
-      onClick: () => {
-        sendIpc({ type: "reload_all_tabs" });
-        settingsOpen = false;
-        if (refs.backdrop) refs.backdrop.classList.remove("open");
+  function makeMenuItem(label, iconSvg, onClick, opts) {
+    const o = opts || {};
+    return el(
+      "button",
+      {
+        className: "menu-item" + (o.className ? " " + o.className : ""),
+        onClick,
       },
-    });
+      [
+        el("span", { className: "menu-item-left" }, [iconSvg, el("span", { text: label })]),
+        o.chevron ? el("span", { className: "chev", text: "›" }) : null,
+      ]
+    );
+  }
 
-    const hero = el("div", { className: "profile-hero" }, [
-      el("div", { className: "profile-hero-left" }, [
-        avatarBox,
-        el("div", { className: "profile-meta" }, [statusLine, subText]),
-      ]),
-      reloadAllBtn,
-    ]);
-
-    const makeAction = (label, url, iconSvg, extraClass) =>
+  function subHeader(title) {
+    return el("div", { className: "pop-subhead" }, [
       el(
         "button",
         {
-          className: "profile-action" + (extraClass ? " " + extraClass : ""),
-          onClick: () => navigateAndClose(url),
+          className: "icon-btn",
+          title: "Voltar",
+          onClick: () => {
+            popoverView = "main";
+            renderPopover();
+          },
         },
-        [iconSvg, el("span", { text: label })]
-      );
-
-    const actions = [];
-    if (info.loggedIn) {
-      actions.push(
-        makeAction("Meu canal / Você", "https://www.youtube.com/feed/you", userIconSvg()),
-        makeAction(
-          "Trocar de conta",
-          "https://accounts.google.com/AccountChooser?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Ffeed%2Fsubscriptions",
-          svgEl("svg", { viewBox: "0 0 24 24" }, [
-            svgEl("path", { d: "M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" }),
-            svgEl("circle", { cx: 8.5, cy: 7, r: 4 }),
-            svgEl("polyline", { points: "17 11 19 13 23 9" }),
-          ])
-        ),
-        makeAction(
-          "Configurações do YouTube",
-          "https://www.youtube.com/account",
-          svgEl("svg", { viewBox: "0 0 24 24" }, [
-            svgEl("circle", { cx: 12, cy: 12, r: 3 }),
-            svgEl("path", {
-              d: "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
-            }),
-          ])
-        ),
-        makeAction(
-          "Assinatura YouTube Premium",
-          "https://www.youtube.com/paid_memberships",
-          svgEl("svg", { viewBox: "0 0 24 24" }, [
-            svgEl("polygon", {
-              points:
-                "12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2",
-            }),
-          ])
-        ),
-        makeAction(
-          "YouTube Studio",
-          "https://studio.youtube.com/",
-          svgEl("svg", { viewBox: "0 0 24 24" }, [
-            svgEl("rect", { x: 2, y: 4, width: 20, height: 16, rx: 2 }),
-            svgEl("polygon", { points: "10 9 15 12 10 15 10 9" }),
-          ])
-        ),
-        makeAction(
-          "Notificações",
-          "https://www.youtube.com/account_notifications",
-          svgEl("svg", { viewBox: "0 0 24 24" }, [
-            svgEl("path", { d: "M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" }),
-            svgEl("path", { d: "M13.73 21a2 2 0 0 1-3.46 0" }),
-          ])
-        ),
-        makeAction(
-          "Gerenciar Conta Google",
-          "https://myaccount.google.com/",
-          svgEl("svg", { viewBox: "0 0 24 24" }, [
-            svgEl("path", { d: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" }),
-          ])
-        ),
-        makeAction(
-          "Sair da conta",
-          "https://www.youtube.com/logout",
-          svgEl("svg", { viewBox: "0 0 24 24" }, [
-            svgEl("path", { d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" }),
-            svgEl("polyline", { points: "16 17 21 12 16 7" }),
-            svgEl("line", { x1: 21, y1: 12, x2: 9, y2: 12 }),
-          ]),
-          "danger"
-        )
-      );
-    } else {
-      actions.push(
-        makeAction(
-          "Entrar com Conta Google (YouTube Premium)",
-          "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Ffeed%2Fsubscriptions",
-          userIconSvg(),
-          "primary"
-        )
-      );
-    }
-
-    const themeSection = el("div", { className: "section" }, [
-      el("p", { className: "sec-title", text: "Aparência do YouTube & Barra" }),
-      el("div", { className: "seg-grid-2" }, [
-        el(
-          "button",
-          {
-            className: "seg-opt" + (cfg.bar_theme === "light" ? " active" : ""),
-            onClick: () => setTheme("light"),
-          },
-          el("span", { text: "☀️ Modo Claro" })
-        ),
-        el(
-          "button",
-          {
-            className: "seg-opt" + (cfg.bar_theme !== "light" ? " active" : ""),
-            onClick: () => setTheme("dark"),
-          },
-          el("span", { text: "🌙 Modo Escuro" })
-        ),
-      ]),
+        svgEl("svg", { viewBox: "0 0 24 24" }, svgEl("polyline", { points: "15 18 9 12 15 6" }))
+      ),
+      el("span", { className: "pop-subhead-title", text: title }),
     ]);
-
-    refs.paneProfile.replaceChildren(
-      el("div", { className: "section" }, [hero, el("div", { className: "profile-grid" }, actions)]),
-      themeSection
-    );
   }
 
-  function renderSystemPane() {
-    if (!refs.paneSystem) return;
+  function renderPopover() {
+    if (!refs.popover) return;
     const cfg = window.__YT_APP_CONFIG__;
     if (!cfg) return;
-    const stats = window.__YT_MEM_STATS__ || { loaded: 1, total: cfg.tabs.filter((t) => t.enabled).length };
 
-    const memStatus = el("div", { className: "mem-bar-row" }, [
-      el("div", { className: "toggle-text" }, [
-        el("span", {
-          className: "mem-stat-label",
-          text: `Abas carregadas na RAM: ${stats.loaded} de ${stats.total}`,
-        }),
-        el("span", {
-          className: "mem-stat-sub",
-          text:
-            cfg.low_memory_mode
-              ? "Modo Economia de Memória ativo — mínimo consumo de RAM."
-              : "Cada aba carregada mantém seu WebView2 ativo para troca instantânea.",
-        }),
-      ]),
-      el("button", {
-        className: "close-btn",
-        text: "Liberar RAM agora",
-        onClick: () => sendIpc({ type: "free_memory_now" }),
-      }),
-    ]);
+    const nodes = [];
 
-    const lowMemToggle = buildToggleRow(
-      "opt-low-mem",
-      "Modo Economia de Memória (PCs com pouca RAM)",
-      "Desliga o pré-carregamento, limita a 1 aba na RAM, pausa vídeos ocultos e ativa interface leve.",
-      "low_memory_mode",
-      (c, enabled) => {
-        c.low_memory_mode = enabled;
-        if (enabled) {
-          c.preload_all_tabs = false;
-          c.max_loaded_tabs = 1;
-          c.suspend_inactive_tabs = true;
-          c.lite_ui_mode = true;
-        } else {
-          c.max_loaded_tabs = 0;
-          c.lite_ui_mode = false;
-          c.preload_all_tabs = true;
-        }
+    if (popoverView === "main") {
+      const info = detectAccountInfo();
+
+      const avatarEl = el(
+        "div",
+        { className: "pop-avatar" },
+        info.avatarSrc ? el("img", { src: info.avatarSrc, alt: "Avatar" }) : userIconSvg()
+      );
+
+      const head = el("div", { className: "pop-head" }, [
+        el("div", { className: "pop-head-left" }, [
+          avatarEl,
+          el("div", { className: "pop-user-info" }, [
+            el("span", { className: "pop-user-title" }, [
+              info.loggedIn ? "Conta Google" : "Visitante",
+              info.isPremium ? el("span", { className: "prem-dot", text: "Premium" }) : null,
+            ]),
+            el("span", {
+              className: "pop-user-sub",
+              text: info.loggedIn ? "YouTube conectado" : "Faça login para sincronizar",
+            }),
+          ]),
+        ]),
+        el(
+          "button",
+          {
+            className: "icon-btn",
+            title: "Recarregar todas as abas",
+            onClick: () => {
+              sendIpc({ type: "reload_all_tabs" });
+              closePopover();
+            },
+          },
+          svgEl("svg", { viewBox: "0 0 24 24" }, [
+            svgEl("polyline", { points: "23 4 23 10 17 10" }),
+            svgEl("path", { d: "M20.49 15a9 9 0 1 1-2.12-9.36L23 10" }),
+          ])
+        ),
+      ]);
+      nodes.push(head, el("div", { className: "h-sep" }));
+
+      if (info.loggedIn) {
+        nodes.push(
+          makeMenuItem("Meu canal", userIconSvg(), () =>
+            navigateAndClose("https://www.youtube.com/feed/you")
+          ),
+          makeMenuItem(
+            "YouTube Studio",
+            svgEl("svg", { viewBox: "0 0 24 24" }, [
+              svgEl("rect", { x: 2, y: 4, width: 20, height: 16, rx: 2 }),
+              svgEl("polygon", { points: "10 9 15 12 10 15 10 9" }),
+            ]),
+            () => navigateAndClose("https://studio.youtube.com/")
+          ),
+          makeMenuItem(
+            "Configurações da conta",
+            svgEl("svg", { viewBox: "0 0 24 24" }, [
+              svgEl("circle", { cx: 12, cy: 12, r: 3 }),
+              svgEl("path", {
+                d: "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
+              }),
+            ]),
+            () => navigateAndClose("https://www.youtube.com/account")
+          ),
+          makeMenuItem(
+            "Assinatura Premium",
+            svgEl("svg", { viewBox: "0 0 24 24" }, [
+              svgEl("polygon", {
+                points:
+                  "12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2",
+              }),
+            ]),
+            () => navigateAndClose("https://www.youtube.com/paid_memberships")
+          ),
+          makeMenuItem(
+            "Trocar de conta",
+            svgEl("svg", { viewBox: "0 0 24 24" }, [
+              svgEl("path", { d: "M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" }),
+              svgEl("circle", { cx: 8.5, cy: 7, r: 4 }),
+              svgEl("polyline", { points: "17 11 19 13 23 9" }),
+            ]),
+            () =>
+              navigateAndClose(
+                "https://accounts.google.com/AccountChooser?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Ffeed%2Fsubscriptions"
+              )
+          ),
+          makeMenuItem(
+            "Sair",
+            svgEl("svg", { viewBox: "0 0 24 24" }, [
+              svgEl("path", { d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" }),
+              svgEl("polyline", { points: "16 17 21 12 16 7" }),
+              svgEl("line", { x1: 21, y1: 12, x2: 9, y2: 12 }),
+            ]),
+            () => navigateAndClose("https://www.youtube.com/logout"),
+            { className: "danger" }
+          )
+        );
+      } else {
+        nodes.push(
+          makeMenuItem(
+            "Entrar com Conta Google",
+            userIconSvg(),
+            () =>
+              navigateAndClose(
+                "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Ffeed%2Fsubscriptions"
+              ),
+            { className: "primary" }
+          )
+        );
       }
-    );
-    refs.low_memory_mode.checked = !!cfg.low_memory_mode;
 
-    const suspendToggle = buildToggleRow(
-      "opt-suspend-tabs",
-      "Pausar vídeos automaticamente ao trocar de aba",
-      "Evita decodificação de vídeo/áudio em abas escondidas em segundo plano.",
-      "suspend_inactive_tabs"
-    );
-    refs.suspend_inactive_tabs.checked = !!cfg.suspend_inactive_tabs;
+      nodes.push(
+        el("div", { className: "h-sep" }),
+        el("div", { className: "pop-group-label", text: "Aplicativo" }),
+        makeMenuItem(
+          "Foco e Player",
+          svgEl("svg", { viewBox: "0 0 24 24" }, [
+            svgEl("rect", { x: 2, y: 4, width: 20, height: 14, rx: 2 }),
+            svgEl("line", { x1: 8, y1: 21, x2: 16, y2: 21 }),
+            svgEl("line", { x1: 12, y1: 18, x2: 12, y2: 21 }),
+          ]),
+          () => {
+            popoverView = "focus";
+            renderPopover();
+          },
+          { chevron: true }
+        ),
+        makeMenuItem(
+          "Páginas da Barra",
+          svgEl("svg", { viewBox: "0 0 24 24" }, [
+            svgEl("line", { x1: 8, y1: 6, x2: 21, y2: 6 }),
+            svgEl("line", { x1: 8, y1: 12, x2: 21, y2: 12 }),
+            svgEl("line", { x1: 8, y1: 18, x2: 21, y2: 18 }),
+            svgEl("circle", { cx: 3.5, cy: 6, r: 1 }),
+            svgEl("circle", { cx: 3.5, cy: 12, r: 1 }),
+            svgEl("circle", { cx: 3.5, cy: 18, r: 1 }),
+          ]),
+          () => {
+            popoverView = "tabs";
+            renderPopover();
+          },
+          { chevron: true }
+        ),
+        makeMenuItem(
+          "Memória e Windows",
+          svgEl("svg", { viewBox: "0 0 24 24" }, [
+            svgEl("rect", { x: 4, y: 4, width: 16, height: 16, rx: 2 }),
+            svgEl("rect", { x: 9, y: 9, width: 6, height: 6 }),
+          ]),
+          () => {
+            popoverView = "system";
+            renderPopover();
+          },
+          { chevron: true }
+        )
+      );
+    } else if (popoverView === "focus") {
+      nodes.push(
+        subHeader("Foco e Player"),
+        el("div", { className: "h-sep" }),
+        makeToggle(
+          "Ocultar sidebar lateral",
+          "Esconde a barra esquerda padrão do YouTube",
+          cfg.hide_sidebar,
+          (e) => {
+            cfg.hide_sidebar = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        makeToggle(
+          "Remover indicações no vídeo",
+          "Oculta vídeos recomendados laterais e telas finais",
+          cfg.hide_watch_recommendations,
+          (e) => {
+            cfg.hide_watch_recommendations = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        makeToggle(
+          "Ocultar feed da Home",
+          "Remove a home algorítmica do YouTube",
+          cfg.hide_home_feed,
+          (e) => {
+            cfg.hide_home_feed = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        makeToggle(
+          "Modo cinema automático",
+          "Abre todo vídeo em player amplo",
+          cfg.auto_theater_mode,
+          (e) => {
+            cfg.auto_theater_mode = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        makeToggle(
+          "Pré-carregar todas as abas",
+          "Troca instantânea entre abas",
+          cfg.preload_all_tabs,
+          (e) => {
+            cfg.preload_all_tabs = e.target.checked;
+            if (e.target.checked) {
+              cfg.low_memory_mode = false;
+              if (cfg.max_loaded_tabs === 1) cfg.max_loaded_tabs = 0;
+            }
+            saveConfig(cfg);
+          }
+        )
+      );
+    } else if (popoverView === "tabs") {
+      nodes.push(subHeader("Páginas da Barra"), el("div", { className: "h-sep" }));
+      const enabledCount = cfg.tabs.filter((t) => t.enabled).length;
 
-    const liteToggle = buildToggleRow(
-      "opt-lite-ui",
-      "Interface leve (sem blur e sem prévia ao passar o mouse)",
-      "Remove efeito vidro fosco (GPU) e previews animados nas miniaturas.",
-      "lite_ui_mode"
-    );
-    refs.lite_ui_mode.checked = !!cfg.lite_ui_mode;
+      cfg.tabs.forEach((tab, idx) => {
+        const chk = el("input", {
+          type: "checkbox",
+          checked: !!tab.enabled,
+          onChange: () => {
+            if (!chk.checked && enabledCount <= 1) {
+              chk.checked = true;
+              return;
+            }
+            tab.enabled = chk.checked;
+            saveConfig(cfg);
+          },
+        });
+        const btns = [
+          el("button", {
+            className: "mini-btn",
+            text: "↑",
+            disabled: idx === 0,
+            onClick: () => {
+              if (idx > 0) {
+                [cfg.tabs[idx - 1], cfg.tabs[idx]] = [cfg.tabs[idx], cfg.tabs[idx - 1]];
+                saveConfig(cfg);
+              }
+            },
+          }),
+          el("button", {
+            className: "mini-btn",
+            text: "↓",
+            disabled: idx === cfg.tabs.length - 1,
+            onClick: () => {
+              if (idx < cfg.tabs.length - 1) {
+                [cfg.tabs[idx + 1], cfg.tabs[idx]] = [cfg.tabs[idx], cfg.tabs[idx + 1]];
+                saveConfig(cfg);
+              }
+            },
+          }),
+        ];
+        if (tab.custom) {
+          btns.push(
+            el("button", {
+              className: "mini-btn",
+              text: "✕",
+              onClick: () => {
+                if (tab.enabled && enabledCount <= 1) return;
+                cfg.tabs.splice(idx, 1);
+                saveConfig(cfg);
+              },
+            })
+          );
+        }
+        nodes.push(
+          el("div", { className: "tab-cfg-row" }, [
+            el("div", { className: "tab-cfg-left" }, [
+              chk,
+              el("span", { className: "tab-cfg-lbl", text: tab.label }),
+            ]),
+            el("div", { className: "tab-cfg-btns" }, btns),
+          ])
+        );
+      });
 
-    const limitButtons = [
-      { val: 0, label: "Ilimitado" },
-      { val: 2, label: "Máx. 2 abas" },
-      { val: 1, label: "1 aba (Mín. RAM)" },
-    ].map((opt) =>
-      el("button", {
-        className: "seg-opt" + ((cfg.max_loaded_tabs || 0) === opt.val ? " active" : ""),
-        text: opt.label,
-        onClick: () => {
-          cfg.max_loaded_tabs = opt.val;
-          if (opt.val === 1) cfg.preload_all_tabs = false;
-          saveConfig(cfg);
-        },
-      })
-    );
+      const inName = el("input", { type: "text", placeholder: "Nome da página (ex: Podcast)" });
+      const inUrl = el("input", { type: "text", placeholder: "https://www.youtube.com/@canal" });
+      [inName, inUrl].forEach((inp) => {
+        inp.addEventListener("keydown", (e) => e.stopPropagation());
+        inp.addEventListener("keyup", (e) => e.stopPropagation());
+        inp.addEventListener("keypress", (e) => e.stopPropagation());
+      });
 
-    const qualityButtons = [
-      { val: "auto", label: "Auto" },
-      { val: "1080p", label: "1080p" },
-      { val: "720p", label: "720p" },
-      { val: "480p", label: "480p" },
-    ].map((opt) =>
-      el("button", {
-        className: "seg-opt" + ((cfg.max_video_quality || "auto") === opt.val ? " active" : ""),
-        text: opt.label,
-        onClick: () => {
-          cfg.max_video_quality = opt.val;
-          saveConfig(cfg);
-          applyMaxVideoQuality();
-        },
-      })
-    );
-
-    const ramSection = el("div", { className: "section" }, [
-      el("p", { className: "sec-title", text: "Desempenho & Economia de Memória (RAM)" }),
-      memStatus,
-      lowMemToggle,
-      suspendToggle,
-      liteToggle,
-      el("div", { className: "toggle-text" }, [
-        el("span", { className: "toggle-name", text: "Limite de abas simultâneas na memória" }),
-        el("span", {
-          className: "toggle-desc",
-          text: "Abas antigas são descarregadas automaticamente quando o limite é atingido.",
-        }),
-      ]),
-      el("div", { className: "seg-grid-3" }, limitButtons),
-      el("div", { className: "toggle-text" }, [
-        el("span", { className: "toggle-name", text: "Qualidade máxima de vídeo (economiza RAM e CPU)" }),
-      ]),
-      el("div", { className: "seg-grid-4" }, qualityButtons),
-    ]);
-
-    const winSection = el("div", { className: "section" }, [
-      el("p", { className: "sec-title", text: "Integração com o Windows (App Comum)" }),
-      el("span", {
-        className: "toggle-desc",
-        text: "Instala o YouTube Desktop em AppData\\Local\\Programs, registra em Aplicativos Instalados e cria atalhos com ícone para abrir pelo Menu Iniciar ou fixar na Barra de Tarefas.",
-      }),
-      el("div", { className: "seg-grid-2" }, [
-        el("button", {
-          className: "profile-action",
-          onClick: () => sendIpc({ type: "install_windows_shortcuts", desktop: false }),
-        }, [
+      nodes.push(
+        el("div", { className: "h-sep" }),
+        el("div", { className: "add-col" }, [
+          inName,
+          inUrl,
+          el("button", {
+            className: "add-btn",
+            text: "Adicionar página",
+            onClick: () => {
+              const label = inName.value.trim();
+              let url = inUrl.value.trim();
+              if (!label || !url) return;
+              if (!/^https?:\/\//i.test(url)) {
+                if (url.startsWith("/")) url = "https://www.youtube.com" + url;
+                else if (url.startsWith("@")) url = "https://www.youtube.com/" + url;
+                else url = "https://" + url;
+              }
+              try {
+                const parsed = new URL(url);
+                if (!parsed.hostname.endsWith("youtube.com")) return;
+              } catch (_) {
+                return;
+              }
+              cfg.tabs.push({
+                id: "custom_" + Date.now(),
+                label,
+                url,
+                enabled: true,
+                custom: true,
+              });
+              saveConfig(cfg);
+            },
+          }),
+        ])
+      );
+    } else if (popoverView === "system") {
+      const stats = window.__YT_MEM_STATS__ || {
+        loaded: 1,
+        total: cfg.tabs.filter((t) => t.enabled).length,
+      };
+      nodes.push(
+        subHeader("Memória e Windows"),
+        el("div", { className: "h-sep" }),
+        el("div", { className: "mem-chip" }, [
+          el("span", { text: `Abas na RAM: ${stats.loaded} / ${stats.total}` }),
+          el("button", {
+            className: "mini-pill-btn",
+            text: "Liberar RAM",
+            onClick: () => sendIpc({ type: "free_memory_now" }),
+          }),
+        ]),
+        makeToggle(
+          "Economia de Memória",
+          "1 aba na RAM, sem blur e sem prévia animada",
+          cfg.low_memory_mode,
+          (e) => {
+            const on = e.target.checked;
+            cfg.low_memory_mode = on;
+            if (on) {
+              cfg.preload_all_tabs = false;
+              cfg.max_loaded_tabs = 1;
+              cfg.suspend_inactive_tabs = true;
+              cfg.lite_ui_mode = true;
+            } else {
+              cfg.max_loaded_tabs = 0;
+              cfg.lite_ui_mode = false;
+              cfg.preload_all_tabs = true;
+            }
+            saveConfig(cfg);
+          }
+        ),
+        makeToggle(
+          "Pausar abas ocultas",
+          "Pausa vídeo/áudio ao trocar de aba",
+          cfg.suspend_inactive_tabs,
+          (e) => {
+            cfg.suspend_inactive_tabs = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        makeToggle(
+          "Interface leve",
+          "Desativa blur GPU e prévia no hover",
+          cfg.lite_ui_mode,
+          (e) => {
+            cfg.lite_ui_mode = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        el("div", { className: "pop-group-label", text: "Limite de abas na RAM" }),
+        el(
+          "div",
+          { className: "seg-bar" },
+          [
+            { val: 0, label: "Ilimitado" },
+            { val: 2, label: "2 abas" },
+            { val: 1, label: "1 aba" },
+          ].map((o) =>
+            el("button", {
+              className: "seg-opt" + ((cfg.max_loaded_tabs || 0) === o.val ? " active" : ""),
+              text: o.label,
+              onClick: () => {
+                cfg.max_loaded_tabs = o.val;
+                if (o.val === 1) cfg.preload_all_tabs = false;
+                saveConfig(cfg);
+              },
+            })
+          )
+        ),
+        el("div", { className: "pop-group-label", text: "Qualidade máxima" }),
+        el(
+          "div",
+          { className: "seg-bar" },
+          ["auto", "1080p", "720p", "480p"].map((q) =>
+            el("button", {
+              className: "seg-opt" + ((cfg.max_video_quality || "auto") === q ? " active" : ""),
+              text: q === "auto" ? "Auto" : q,
+              onClick: () => {
+                cfg.max_video_quality = q;
+                saveConfig(cfg);
+                applyMaxVideoQuality();
+              },
+            })
+          )
+        ),
+        el("div", { className: "h-sep" }),
+        el("div", { className: "pop-group-label", text: "Atalhos no Windows" }),
+        makeMenuItem(
+          "Instalar no Menu Iniciar",
           svgEl("svg", { viewBox: "0 0 24 24" }, [
             svgEl("rect", { x: 3, y: 3, width: 8, height: 8, rx: 1 }),
             svgEl("rect", { x: 13, y: 3, width: 8, height: 8, rx: 1 }),
             svgEl("rect", { x: 3, y: 13, width: 8, height: 8, rx: 1 }),
             svgEl("rect", { x: 13, y: 13, width: 8, height: 8, rx: 1 }),
           ]),
-          el("span", { text: "Instalar no Menu Iniciar" }),
-        ]),
-        el("button", {
-          className: "profile-action",
-          onClick: () => sendIpc({ type: "install_windows_shortcuts", desktop: true }),
-        }, [
+          () => sendIpc({ type: "install_windows_shortcuts", desktop: false })
+        ),
+        makeMenuItem(
+          "Menu Iniciar + Área de Trabalho",
           svgEl("svg", { viewBox: "0 0 24 24" }, [
             svgEl("rect", { x: 2, y: 4, width: 20, height: 14, rx: 2 }),
             svgEl("line", { x1: 8, y1: 21, x2: 16, y2: 21 }),
             svgEl("line", { x1: 12, y1: 18, x2: 12, y2: 21 }),
           ]),
-          el("span", { text: "Menu Iniciar + Área de Trabalho" }),
-        ]),
-      ]),
-    ]);
+          () => sendIpc({ type: "install_windows_shortcuts", desktop: true })
+        )
+      );
+    }
 
-    refs.paneSystem.replaceChildren(ramSection, winSection);
+    refs.popover.replaceChildren(...nodes);
   }
 
   function ensureDockMounted() {
@@ -1389,24 +1595,7 @@
     style.textContent = DOCK_CSS;
     shadowRoot.appendChild(style);
 
-    // Left pill: < | >
-    const btnBack = el(
-      "button",
-      { className: "icon-btn", title: "Voltar", onClick: () => history.back() },
-      svgEl("svg", { viewBox: "0 0 24 24" }, svgEl("polyline", { points: "15 18 9 12 15 6" }))
-    );
-    const btnFwd = el(
-      "button",
-      { className: "icon-btn", title: "Avançar", onClick: () => history.forward() },
-      svgEl("svg", { viewBox: "0 0 24 24" }, svgEl("polyline", { points: "9 18 15 12 9 6" }))
-    );
-    const leftGroup = el(
-      "div",
-      { className: "left-group" },
-      el("div", { className: "pill nav-pill" }, [btnBack, el("span", { className: "v-sep" }), btnFwd])
-    );
-
-    // Center pill: tabs
+    // Tabs pill (no back/forward arrows as requested!)
     const tabsPill = el("div", { className: "pill tabs-pill", id: "tabs-pill" });
     refs.tabsPill = tabsPill;
     const centerGroup = el("div", { className: "center-group" }, tabsPill);
@@ -1479,11 +1668,15 @@
       "button",
       {
         className: "icon-btn",
-        title: "Perfil, Configurações & Memória",
+        title: "Perfil e Configurações",
         onClick: () => {
-          settingsOpen = !settingsOpen;
-          refs.backdrop.classList.toggle("open", settingsOpen);
-          if (settingsOpen) setModalTab(activeModalTab);
+          popoverOpen = !popoverOpen;
+          if (popoverOpen) {
+            popoverView = "main";
+            renderPopover();
+          }
+          refs.popover.classList.toggle("open", popoverOpen);
+          refs.catcher.classList.toggle("open", popoverOpen);
         },
       },
       userIconSvg()
@@ -1496,173 +1689,19 @@
       el("div", { className: "pill actions-pill" }, [btnTheme, btnProfile]),
     ]);
 
-    const floatingBar = el("div", { className: "floating-bar" }, [
-      leftGroup,
-      centerGroup,
-      rightGroup,
-    ]);
+    const floatingBar = el("div", { className: "floating-bar" }, [centerGroup, rightGroup]);
     refs.floatingBar = floatingBar;
 
-    // Modal header with 3 tabs: Perfil & Conta | Interface | Memória & Windows
-    const tabBtnProfile = el("button", {
-      className: "modal-tab-btn active",
-      text: "Perfil & Conta",
-      onClick: () => setModalTab("profile"),
-    });
-    const tabBtnSettings = el("button", {
-      className: "modal-tab-btn",
-      text: "Interface & Abas",
-      onClick: () => setModalTab("settings"),
-    });
-    const tabBtnSystem = el("button", {
-      className: "modal-tab-btn",
-      text: "Memória & Windows",
-      onClick: () => setModalTab("system"),
-    });
-    refs.tabBtnProfile = tabBtnProfile;
-    refs.tabBtnSettings = tabBtnSettings;
-    refs.tabBtnSystem = tabBtnSystem;
+    const catcher = el("div", { className: "click-catcher", onClick: closePopover });
+    refs.catcher = catcher;
 
-    const closeModal = () => {
-      settingsOpen = false;
-      refs.backdrop.classList.remove("open");
-    };
-
-    const paneProfile = el("div", { className: "pane active" });
-    refs.paneProfile = paneProfile;
-
-    const paneSystem = el("div", { className: "pane" });
-    refs.paneSystem = paneSystem;
-
-    // Settings pane
-    const tabCfgList = el("div", { className: "tab-cfg-list" });
-    refs.tabCfgList = tabCfgList;
-
-    const addName = el("input", {
-      type: "text",
-      className: "in-name",
-      placeholder: "Nome (ex: Podcast)",
-    });
-    const addUrl = el("input", {
-      type: "text",
-      className: "in-url",
-      placeholder: "https://www.youtube.com/@canal",
-    });
-    [addName, addUrl].forEach((inp) => {
-      inp.addEventListener("keydown", (e) => e.stopPropagation());
-      inp.addEventListener("keyup", (e) => e.stopPropagation());
-      inp.addEventListener("keypress", (e) => e.stopPropagation());
-    });
-
-    const addBtn = el("button", {
-      className: "add-btn",
-      text: "+ Adicionar",
-      onClick: () => {
-        const cfg = window.__YT_APP_CONFIG__;
-        if (!cfg) return;
-        const label = addName.value.trim();
-        let url = addUrl.value.trim();
-        if (!label || !url) return;
-        if (!/^https?:\/\//i.test(url)) {
-          if (url.startsWith("/")) url = "https://www.youtube.com" + url;
-          else if (url.startsWith("@")) url = "https://www.youtube.com/" + url;
-          else url = "https://" + url;
-        }
-        try {
-          const parsed = new URL(url);
-          if (!parsed.hostname.endsWith("youtube.com")) return;
-        } catch (_) {
-          return;
-        }
-        cfg.tabs.push({
-          id: "custom_" + Date.now(),
-          label,
-          url,
-          enabled: true,
-          custom: true,
-        });
-        addName.value = "";
-        addUrl.value = "";
-        saveConfig(cfg);
-        renderSettingsPane();
-      },
-    });
-
-    const paneSettings = el("div", { className: "pane" }, [
-      el("div", { className: "section" }, [
-        el("p", { className: "sec-title", text: "Foco & Player" }),
-        buildToggleRow(
-          "opt-hide-sidebar",
-          "Sempre ocultar barra lateral (Sidebar)",
-          "Remove a sidebar original do YouTube — navegação só pela barra flutuante.",
-          "hide_sidebar"
-        ),
-        buildToggleRow(
-          "opt-hide-recs",
-          "Remover indicações na página do vídeo",
-          "Remove vídeos recomendados laterais e telas finais enquanto você assiste.",
-          "hide_watch_recommendations"
-        ),
-        buildToggleRow(
-          "opt-hide-home",
-          "Ocultar feed da Home (sem home maluca)",
-          "Mantém o foco em Inscrições, Assistir mais tarde e Busca.",
-          "hide_home_feed"
-        ),
-        buildToggleRow(
-          "opt-auto-theater",
-          "Modo cinema automático",
-          "Abre todo vídeo em player amplo como um player de vídeo normal.",
-          "auto_theater_mode"
-        ),
-        buildToggleRow(
-          "opt-preload",
-          "Pré-carregar todas as abas",
-          "Mantém todas as abas da barra flutuante pré-carregadas (usa mais RAM).",
-          "preload_all_tabs",
-          (c, enabled) => {
-            c.preload_all_tabs = enabled;
-            if (enabled) {
-              c.low_memory_mode = false;
-              if (c.max_loaded_tabs === 1) c.max_loaded_tabs = 0;
-            }
-          }
-        ),
-      ]),
-      el("div", { className: "section" }, [
-        el("p", { className: "sec-title", text: "Páginas na Barra Flutuante" }),
-        tabCfgList,
-        el("div", { className: "add-row" }, [addName, addUrl, addBtn]),
-      ]),
-    ]);
-    refs.paneSettings = paneSettings;
-
-    const modalCard = el("div", { className: "modal" }, [
-      el("div", { className: "modal-head" }, [
-        el("div", { className: "modal-tabs" }, [tabBtnProfile, tabBtnSettings, tabBtnSystem]),
-        el("button", { className: "close-btn", text: "Fechar (Esc)", onClick: closeModal }),
-      ]),
-      paneProfile,
-      paneSettings,
-      paneSystem,
-    ]);
-
-    const backdrop = el(
-      "div",
-      {
-        className: "modal-backdrop",
-        onClick: (e) => {
-          if (e.target === backdrop) closeModal();
-        },
-      },
-      modalCard
-    );
-    refs.backdrop = backdrop;
+    const popover = el("div", { className: "popover" });
+    refs.popover = popover;
 
     const toast = el("div", { className: "toast" });
     refs.toast = toast;
 
-    const shell = el("div", { className: "dock-shell" }, [floatingBar, backdrop, toast]);
+    const shell = el("div", { className: "dock-shell" }, [floatingBar, catcher, popover, toast]);
     refs.shell = shell;
 
     shadowRoot.appendChild(shell);
@@ -1711,94 +1750,10 @@
       refs.tabsPill.replaceChildren(...nodes);
       updateAvatarButton();
 
-      if (settingsOpen) {
-        if (activeModalTab === "profile") renderProfilePane();
-        else if (activeModalTab === "settings") renderSettingsPane();
-        else renderSystemPane();
-      }
+      if (popoverOpen) renderPopover();
     } catch (err) {
       sendIpc({ type: "debug_log", msg: "renderFloatingBar error: " + String(err) });
     }
-  }
-
-  function renderSettingsPane() {
-    const cfg = window.__YT_APP_CONFIG__;
-    if (!cfg || !refs.tabCfgList) return;
-
-    if (refs.hide_sidebar) refs.hide_sidebar.checked = !!cfg.hide_sidebar;
-    if (refs.hide_watch_recommendations)
-      refs.hide_watch_recommendations.checked = !!cfg.hide_watch_recommendations;
-    if (refs.hide_home_feed) refs.hide_home_feed.checked = !!cfg.hide_home_feed;
-    if (refs.auto_theater_mode) refs.auto_theater_mode.checked = !!cfg.auto_theater_mode;
-    if (refs.preload_all_tabs) refs.preload_all_tabs.checked = !!cfg.preload_all_tabs;
-
-    const enabledCount = cfg.tabs.filter((t) => t.enabled).length;
-    const rows = cfg.tabs.map((tab, idx) => {
-      const chk = el("input", {
-        type: "checkbox",
-        checked: !!tab.enabled,
-        onChange: () => {
-          if (!chk.checked && enabledCount <= 1) {
-            chk.checked = true;
-            return;
-          }
-          tab.enabled = chk.checked;
-          saveConfig(cfg);
-        },
-      });
-
-      const btns = [
-        el("button", {
-          className: "mini-btn",
-          text: "↑",
-          disabled: idx === 0,
-          onClick: () => {
-            if (idx > 0) {
-              [cfg.tabs[idx - 1], cfg.tabs[idx]] = [cfg.tabs[idx], cfg.tabs[idx - 1]];
-              saveConfig(cfg);
-            }
-          },
-        }),
-        el("button", {
-          className: "mini-btn",
-          text: "↓",
-          disabled: idx === cfg.tabs.length - 1,
-          onClick: () => {
-            if (idx < cfg.tabs.length - 1) {
-              [cfg.tabs[idx + 1], cfg.tabs[idx]] = [cfg.tabs[idx], cfg.tabs[idx + 1]];
-              saveConfig(cfg);
-            }
-          },
-        }),
-      ];
-
-      if (tab.custom) {
-        btns.push(
-          el("button", {
-            className: "mini-btn",
-            text: "✕",
-            onClick: () => {
-              if (tab.enabled && enabledCount <= 1) return;
-              cfg.tabs.splice(idx, 1);
-              saveConfig(cfg);
-            },
-          })
-        );
-      }
-
-      return el("div", { className: "tab-cfg-row" }, [
-        el("div", { className: "tab-cfg-left" }, [
-          chk,
-          el("div", { className: "tab-cfg-meta" }, [
-            el("span", { className: "tab-cfg-lbl", text: tab.label }),
-            el("span", { className: "tab-cfg-url", text: tab.url }),
-          ]),
-        ]),
-        el("div", { className: "tab-cfg-btns" }, btns),
-      ]);
-    });
-
-    refs.tabCfgList.replaceChildren(...rows);
   }
 
   function applyConfig(cfg) {
@@ -1844,12 +1799,61 @@
     }
   }
 
+  function cleanSubscriptionsHeaders() {
+    if (!window.location.pathname.startsWith("/feed/subscriptions")) return;
+    const subBrowse = document.querySelector('ytd-browse[page-subtype="subscriptions"]');
+    if (!subBrowse) return;
+
+    // Hide "Mais recentes", "Todas as inscrições", "Mais relevantes" titles & "Mostrar mais" button/divider
+    const headings = subBrowse.querySelectorAll(
+      "#title-container, #rich-shelf-header, h2, yt-formatted-string#title, #button-container"
+    );
+    const blocked = new Set([
+      "mais recentes",
+      "mais relevantes",
+      "todas as inscrições",
+      "gerenciar",
+      "mostrar mais",
+      "latest",
+      "most relevant",
+      "all subscriptions",
+      "manage",
+      "show more",
+    ]);
+
+    for (const node of headings) {
+      if (node.dataset.ytSubClean === "1") continue;
+      const txt = (node.textContent || "").trim().toLowerCase();
+      if (blocked.has(txt)) {
+        node.style.setProperty("display", "none", "important");
+        node.dataset.ytSubClean = "1";
+      }
+    }
+
+    // Hide any "Mostrar mais" button + horizontal rule wrapper on subscriptions
+    const btns = subBrowse.querySelectorAll("button, ytd-button-renderer");
+    for (const btn of btns) {
+      if (btn.dataset.ytSubClean === "1") continue;
+      const txt = (btn.textContent || "").trim().toLowerCase();
+      if (txt === "mostrar mais" || txt === "show more" || txt === "todas as inscrições") {
+        btn.style.setProperty("display", "none", "important");
+        const container = btn.closest("#button-container, #more-button, #show-more-button, .ytd-rich-shelf-renderer");
+        if (container && container.tagName !== "YTD-RICH-SHELF-RENDERER") {
+          container.style.setProperty("display", "none", "important");
+        }
+        btn.dataset.ytSubClean = "1";
+      }
+    }
+  }
+
   function sweepDom() {
     injectPageStyle();
     if (!document.getElementById("yt-floating-dock-host")) {
       renderFloatingBar();
     }
     updateAvatarButton();
+    cleanSubscriptionsHeaders();
+
     const chips = document.querySelectorAll(
       "yt-chip-cloud-chip-renderer, yt-tab-shape, tp-yt-paper-tab"
     );
@@ -1928,10 +1932,12 @@
       setTimeout(() => {
         ensureTheaterMode();
         applyMaxVideoQuality();
+        cleanSubscriptionsHeaders();
       }, 450);
       setTimeout(() => {
         ensureTheaterMode();
         applyMaxVideoQuality();
+        cleanSubscriptionsHeaders();
       }, 1300);
     },
     true
@@ -1952,9 +1958,8 @@
   );
 
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && settingsOpen && refs.backdrop) {
-      settingsOpen = false;
-      refs.backdrop.classList.remove("open");
+    if (e.key === "Escape" && popoverOpen) {
+      closePopover();
     }
   });
 
