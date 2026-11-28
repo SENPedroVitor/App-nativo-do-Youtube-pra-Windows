@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-const CURRENT_CONFIG_VERSION: u32 = 4;
+const CURRENT_CONFIG_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TabConfig {
@@ -25,12 +25,16 @@ pub struct AppConfig {
     pub hide_header_extras: bool,
     pub preload_all_tabs: bool,
     pub bar_theme: String, // "dark" | "light"
-    // Performance & RAM optimization options for lower-end PCs
-    pub low_memory_mode: bool,
-    pub max_loaded_tabs: usize, // 0 = unlimited, 1 = single tab, 2 = up to 2 tabs
-    pub suspend_inactive_tabs: bool,
-    pub lite_ui_mode: bool,        // disables blur/animations & hover previews
-    pub max_video_quality: String, // "auto" | "1080p" | "720p" | "480p"
+    // Performance, privacy & RAM optimization options
+    pub block_live_chat: bool,       // default: true (with on-page "Abrir chat" button)
+    pub block_hover_previews: bool,  // default: false (opt-in toggle)
+    pub lazy_comments: bool,         // default: true (load/show comments only on click)
+    pub block_telemetry: bool,       // default: true (blocks Google/YT telemetry beacons)
+    pub low_memory_mode: bool,       // default: false (1-click preset for low-RAM PCs)
+    pub max_loaded_tabs: usize,      // 0 = unlimited, 1 = single SPA tab, 2 = up to 2 tabs
+    pub suspend_inactive_tabs: bool, // default: true (uses native WebView2 TrySuspend + LOW memory target)
+    pub lite_ui_mode: bool,          // default: false (disables GPU glass blur)
+    pub max_video_quality: String,   // "auto" | "1080p" | "720p" | "480p"
     pub tabs: Vec<TabConfig>,
 }
 
@@ -46,6 +50,10 @@ impl Default for AppConfig {
             hide_header_extras: true,
             preload_all_tabs: true,
             bar_theme: "dark".into(),
+            block_live_chat: true,
+            block_hover_previews: false,
+            lazy_comments: true,
+            block_telemetry: true,
             low_memory_mode: false,
             max_loaded_tabs: 0,
             suspend_inactive_tabs: true,
@@ -117,7 +125,6 @@ impl AppConfig {
         if let Ok(raw) = std::fs::read_to_string(&path) {
             if let Ok(mut cfg) = serde_json::from_str::<AppConfig>(&raw) {
                 if cfg.config_version < CURRENT_CONFIG_VERSION {
-                    // Preserve user theme, toggles, and tabs while bumping version to include new RAM defaults
                     if cfg.config_version < 3 {
                         let custom_tabs: Vec<TabConfig> =
                             cfg.tabs.into_iter().filter(|t| t.custom).collect();
@@ -127,6 +134,11 @@ impl AppConfig {
                         upgraded.save();
                         return upgraded;
                     }
+                    // Upgrade v3/v4 -> v5: apply new opt-out/opt-in defaults cleanly
+                    cfg.block_live_chat = true;
+                    cfg.block_hover_previews = cfg.low_memory_mode;
+                    cfg.lazy_comments = true;
+                    cfg.block_telemetry = true;
                     cfg.config_version = CURRENT_CONFIG_VERSION;
                     cfg.save();
                     return cfg;

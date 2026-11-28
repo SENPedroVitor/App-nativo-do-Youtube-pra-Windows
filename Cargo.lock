@@ -2755,7 +2755,7 @@ dependencies = [
 
 [[package]]
 name = "youtube-no-shorts"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "dirs",
  "open",
@@ -2763,6 +2763,8 @@ dependencies = [
  "serde_json",
  "tao",
  "url",
+ "webview2-com",
+ "windows-core",
  "winres",
  "wry",
 ]

@@ -17,8 +17,93 @@
   let themeObserverAttached = false;
   let lastAvatarSrc = "";
   let lastLoggedIn = null;
+  let lastWatchVideoId = "";
   let toastTimer = null;
+  let blockedTelemetryCount = 0;
   const refs = {};
+
+  // === 0. GOOGLE / YOUTUBE TELEMETRY BLOCKER (AT DOCUMENT_START, PRESERVES WATCH HISTORY & PREMIUM) ===
+  function isTelemetryUrl(rawUrl) {
+    const cfg = window.__YT_APP_CONFIG__;
+    if (cfg && cfg.block_telemetry === false) return false;
+    if (!rawUrl || typeof rawUrl !== "string") return false;
+
+    const u = rawUrl.toLowerCase();
+    // Always preserve watch history / resume timestamp and BotGuard/Auth
+    if (
+      u.includes("/api/stats/watchtime") ||
+      u.includes("/api/stats/playback") ||
+      u.includes("jnn-pa.googleapis.com") ||
+      u.includes("accounts.google.com")
+    ) {
+      return false;
+    }
+
+    return (
+      u.includes("/youtubei/v1/log_event") ||
+      u.includes("/api/stats/qoe") ||
+      u.includes("/api/stats/atr") ||
+      u.includes("/ptracking") ||
+      u.includes("play.google.com/log") ||
+      u.includes("google-analytics.com") ||
+      u.includes("analytics.google.com") ||
+      u.includes("doubleclick.net") ||
+      u.includes("googlesyndication.com")
+    );
+  }
+
+  function installTelemetryBlocker() {
+    try {
+      if (navigator && typeof navigator.sendBeacon === "function") {
+        const origBeacon = navigator.sendBeacon.bind(navigator);
+        navigator.sendBeacon = function (url, data) {
+          if (isTelemetryUrl(typeof url === "string" ? url : String(url))) {
+            blockedTelemetryCount++;
+            return true;
+          }
+          return origBeacon(url, data);
+        };
+      }
+    } catch (_) {}
+
+    try {
+      if (typeof window.fetch === "function") {
+        const origFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+          const url = typeof input === "string" ? input : input && input.url ? input.url : "";
+          if (isTelemetryUrl(url)) {
+            blockedTelemetryCount++;
+            return Promise.resolve(new Response("", { status: 204 }));
+          }
+          return origFetch(input, init);
+        };
+      }
+    } catch (_) {}
+
+    try {
+      const origOpen = XMLHttpRequest.prototype.open;
+      const origSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (method, url) {
+        this.__ytBlockedTelemetry = isTelemetryUrl(typeof url === "string" ? url : String(url));
+        return origOpen.apply(this, arguments);
+      };
+      XMLHttpRequest.prototype.send = function () {
+        if (this.__ytBlockedTelemetry) {
+          blockedTelemetryCount++;
+          try {
+            Object.defineProperty(this, "readyState", { value: 4 });
+            Object.defineProperty(this, "status", { value: 204 });
+            if (typeof this.onreadystatechange === "function") this.onreadystatechange();
+            if (typeof this.onload === "function") this.onload();
+          } catch (_) {}
+          return;
+        }
+        return origSend.apply(this, arguments);
+      };
+    } catch (_) {}
+  }
+
+  installTelemetryBlocker();
 
   const PAGE_CSS = `
     /* === REPLACE NATIVE YOUTUBE MASTHEAD WITH OUR FLOATING GLASS BAR === */
@@ -48,7 +133,7 @@
       display: none !important;
     }
 
-    /* === FULL YOUTUBE LIGHT / DARK THEME TOKENS (CRISP CONTRAST ALWAYS) === */
+    /* === FULL YOUTUBE LIGHT / DARK THEME TOKENS === */
     html.yt-theme-light,
     html.yt-theme-light body,
     html.yt-theme-light ytd-app,
@@ -121,7 +206,7 @@
       color-scheme: dark !important;
     }
 
-    /* === UNIFIED SUBSCRIPTIONS PAGE (NO "Mais recentes", "Todas as inscrições", "Mais relevantes", "Mostrar mais") === */
+    /* === UNIFIED SUBSCRIPTIONS PAGE === */
     ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer > #header,
     ytd-browse[page-subtype="subscriptions"] ytd-shelf-renderer #title-container,
     ytd-browse[page-subtype="subscriptions"] ytd-shelf-renderer #menu,
@@ -149,12 +234,59 @@
       margin-bottom: 0 !important;
     }
 
-    /* === OPTION: LITE UI MODE === */
-    html.yt-lite-ui ytd-moving-thumbnail-renderer,
-    html.yt-lite-ui ytd-video-preview,
-    html.yt-lite-ui #video-preview,
-    html.yt-lite-ui #mouseover-overlay {
+    /* === OPTION: BLOCK HOVER VIDEO PREVIEWS (OPT-IN, OFF BY DEFAULT) === */
+    html.yt-block-previews ytd-moving-thumbnail-renderer,
+    html.yt-block-previews ytd-video-preview,
+    html.yt-block-previews #video-preview,
+    html.yt-block-previews #mouseover-overlay {
       display: none !important;
+    }
+
+    /* === OPTION: BLOCK LIVE CHAT AUTOMATICALLY (ON BY DEFAULT, WITH ON-PAGE UNLOCK BUTTON) === */
+    html.yt-block-chat:not(.yt-chat-unlocked) ytd-live-chat-frame,
+    html.yt-block-chat:not(.yt-chat-unlocked) #chat-container,
+    html.yt-block-chat:not(.yt-chat-unlocked) #chat {
+      display: none !important;
+    }
+
+    /* === OPTION: LAZY COMMENTS ON CLICK (ON BY DEFAULT) === */
+    html.yt-lazy-comments:not(.yt-comments-open) ytd-comments#comments {
+      display: none !important;
+    }
+
+    /* Clean inline on-page action buttons (Live Chat / Lazy Comments) */
+    .yt-inline-action-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 0 8px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    .yt-inline-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f1f1f1;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.14s ease;
+    }
+    .yt-inline-action-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+    html.yt-theme-light .yt-inline-action-btn {
+      border-color: rgba(0, 0, 0, 0.12);
+      background: rgba(0, 0, 0, 0.05);
+      color: #0f0f0f;
+    }
+    html.yt-theme-light .yt-inline-action-btn:hover {
+      background: rgba(0, 0, 0, 0.10);
     }
 
     /* === ALWAYS-ON SHORTS BLOCKER === */
@@ -209,27 +341,30 @@
       margin-left: 0 !important;
     }
 
-    /* === OPTION: HIDE WATCH PAGE RECOMMENDATIONS === */
-    html.yt-hide-recs ytd-watch-flexy #secondary,
-    html.yt-hide-recs ytd-watch-flexy #secondary-inner,
+    /* === OPTION: HIDE WATCH PAGE RECOMMENDATIONS (STILL ALLOWS LIVE CHAT IF EXPLICITLY UNLOCKED!) === */
     html.yt-hide-recs ytd-watch-flexy #related,
+    html.yt-hide-recs ytd-watch-flexy ytd-watch-next-secondary-results-renderer,
     html.yt-hide-recs .ytp-endscreen-content,
     html.yt-hide-recs .ytp-ce-element,
     html.yt-hide-recs .ytp-suggestion-set,
     html.yt-hide-recs .ytp-autonav-endscreen-upnext-container {
       display: none !important;
     }
-    html.yt-hide-recs ytd-watch-flexy[flexy]:not([fullscreen]) #columns {
+    html.yt-hide-recs:not(.yt-chat-visible) ytd-watch-flexy #secondary,
+    html.yt-hide-recs:not(.yt-chat-visible) ytd-watch-flexy #secondary-inner {
+      display: none !important;
+    }
+    html.yt-hide-recs:not(.yt-chat-visible) ytd-watch-flexy[flexy]:not([fullscreen]) #columns {
       justify-content: center !important;
     }
-    html.yt-hide-recs ytd-watch-flexy[flexy]:not([fullscreen]) #primary {
+    html.yt-hide-recs:not(.yt-chat-visible) ytd-watch-flexy[flexy]:not([fullscreen]) #primary {
       max-width: 1120px !important;
       width: 100% !important;
       margin: 0 auto !important;
       padding-right: var(--ytd-margin-6x, 24px) !important;
     }
 
-    /* === OPTION: AUTO THEATER MODE === */
+    /* === OPTION: AUTO THEATER MODE (AMBIENT MODE INTACT!) === */
     html.yt-auto-theater ytd-watch-flexy[theater]:not([fullscreen]) #full-bleed-container,
     html.yt-auto-theater ytd-watch-flexy[theater]:not([fullscreen]) #player-full-bleed-container {
       height: calc(100vh - 82px) !important;
@@ -347,18 +482,8 @@
       transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
 
-    .center-group {
-      display: flex;
-      align-items: center;
-      min-width: 0;
-      flex: 1;
-    }
-    .right-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
+    .center-group { display: flex; align-items: center; min-width: 0; flex: 1; }
+    .right-group { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
     .icon-btn {
       width: 30px;
@@ -386,21 +511,9 @@
       stroke-linejoin: round;
     }
     .icon-btn.fill-svg svg { fill: currentColor; stroke: none; }
-    .avatar-mini {
-      width: 24px;
-      height: 24px;
-      border-radius: 999px;
-      object-fit: cover;
-      display: block;
-    }
+    .avatar-mini { width: 24px; height: 24px; border-radius: 999px; object-fit: cover; display: block; }
 
-    .v-sep {
-      width: 1px;
-      height: 16px;
-      background: var(--divider);
-      margin: 0 2px;
-      flex-shrink: 0;
-    }
+    .v-sep { width: 1px; height: 16px; background: var(--divider); margin: 0 2px; flex-shrink: 0; }
 
     .tabs-pill {
       max-width: 100%;
@@ -462,7 +575,7 @@
 
     .actions-pill { padding: 3px 5px; gap: 3px; }
 
-    /* Sleek Floating Popover (replaces bulky full-screen modal) */
+    /* Sleek Floating Popover */
     .click-catcher {
       display: none;
       position: fixed;
@@ -477,7 +590,7 @@
       position: fixed;
       top: 58px;
       right: 18px;
-      width: 320px;
+      width: 326px;
       max-height: calc(100vh - 76px);
       overflow-y: auto;
       pointer-events: auto;
@@ -508,12 +621,7 @@
       gap: 10px;
       padding: 8px 8px 10px;
     }
-    .pop-head-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
+    .pop-head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .pop-avatar {
       width: 36px;
       height: 36px;
@@ -528,13 +636,7 @@
     .pop-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .pop-avatar svg { width: 18px; height: 18px; stroke: var(--pill-text); fill: none; stroke-width: 1.9; }
     .pop-user-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-    .pop-user-title {
-      font-size: 13.5px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
+    .pop-user-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
     .pop-user-sub { font-size: 11.5px; color: var(--pill-muted); }
     .prem-dot {
       font-size: 10px;
@@ -545,23 +647,10 @@
       color: var(--accent);
     }
 
-    .pop-subhead {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 4px 8px;
-    }
-    .pop-subhead-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--pill-text);
-    }
+    .pop-subhead { display: flex; align-items: center; gap: 6px; padding: 4px 4px 8px; }
+    .pop-subhead-title { font-size: 13px; font-weight: 600; color: var(--pill-text); }
 
-    .h-sep {
-      height: 1px;
-      background: var(--divider);
-      margin: 6px 4px;
-    }
+    .h-sep { height: 1px; background: var(--divider); margin: 6px 4px; }
 
     .menu-item {
       width: 100%;
@@ -591,12 +680,7 @@
       margin: 4px 0;
     }
     .menu-item.primary:hover { opacity: 0.92; }
-    .menu-item-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
+    .menu-item-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .menu-item svg {
       width: 15px;
       height: 15px;
@@ -608,11 +692,7 @@
       opacity: 0.82;
       flex-shrink: 0;
     }
-    .chev {
-      opacity: 0.45;
-      font-size: 15px;
-      line-height: 1;
-    }
+    .chev { opacity: 0.45; font-size: 15px; line-height: 1; }
 
     .pop-group-label {
       font-size: 10.5px;
@@ -690,12 +770,15 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       padding: 8px 10px;
       margin: 2px 4px 6px;
       border-radius: 10px;
       background: var(--input-bg);
-      font-size: 12px;
+      font-size: 11.5px;
     }
+    .mem-chip-col { display: flex; flex-direction: column; gap: 2px; }
+    .mem-chip-sub { font-size: 10.5px; color: var(--pill-muted); }
     .mini-pill-btn {
       padding: 4px 10px;
       border-radius: 999px;
@@ -706,6 +789,7 @@
       font-weight: 500;
       cursor: pointer;
       font-family: inherit;
+      flex-shrink: 0;
     }
     .mini-pill-btn:hover { background: var(--pill-hover); }
 
@@ -719,12 +803,7 @@
     }
     .tab-cfg-row:hover { background: var(--pill-hover); }
     .tab-cfg-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
-    .tab-cfg-left input[type="checkbox"] {
-      width: 14px;
-      height: 14px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
+    .tab-cfg-left input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
     .tab-cfg-lbl { font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tab-cfg-btns { display: flex; gap: 3px; }
     .mini-btn {
@@ -739,12 +818,7 @@
     }
     .mini-btn:hover { background: var(--pill-hover); }
 
-    .add-col {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      padding: 6px 8px 4px;
-    }
+    .add-col { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 4px; }
     .add-col input {
       background: var(--input-bg);
       border: 1px solid var(--pill-border);
@@ -767,7 +841,6 @@
       font-family: inherit;
     }
 
-    /* Toast notification */
     .toast {
       position: fixed;
       bottom: 22px;
@@ -819,6 +892,22 @@
     if (popoverOpen && popoverView === "system") {
       renderPopover();
     }
+  };
+  window.__YT_SPA_NAVIGATE__ = function (url, tabId) {
+    if (tabId) window.__YT_ACTIVE_TAB_ID__ = tabId;
+    renderFloatingBar();
+    try {
+      const target = new URL(url, window.location.origin);
+      if (target.origin === window.location.origin) {
+        // Use YouTube's internal SPA router if an anchor exists or dispatch navigation smoothly
+        const existing = document.querySelector(`a[href="${target.pathname}${target.search}"]`);
+        if (existing) {
+          existing.click();
+          return;
+        }
+      }
+    } catch (_) {}
+    window.location.href = url;
   };
 
   function el(tag, props, children) {
@@ -993,6 +1082,112 @@
         player.setPlaybackQualityRange(target, target);
       }
     } catch (_) {}
+  }
+
+  // === LIVE CHAT BLOCKER + LAZY COMMENTS ON CLICK ===
+  function currentWatchVideoId() {
+    if (!window.location.pathname.startsWith("/watch")) return "";
+    try {
+      return new URLSearchParams(window.location.search).get("v") || "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function syncWatchInteractiveControls() {
+    const html = document.documentElement;
+    if (!html) return;
+    const cfg = window.__YT_APP_CONFIG__;
+    if (!cfg) return;
+
+    const vid = currentWatchVideoId();
+    if (!vid) {
+      html.classList.remove("yt-chat-unlocked", "yt-chat-visible", "yt-comments-open");
+      lastWatchVideoId = "";
+      return;
+    }
+
+    // Reset per-video unlocked states when switching to a new video
+    if (vid !== lastWatchVideoId) {
+      lastWatchVideoId = vid;
+      html.classList.remove("yt-chat-unlocked", "yt-comments-open");
+      const oldBar = document.getElementById("yt-watch-inline-bar");
+      if (oldBar) oldBar.remove();
+    }
+
+    const chatFrame = document.querySelector("ytd-live-chat-frame");
+    const chatIframe = chatFrame ? chatFrame.querySelector("iframe#chatframe, iframe") : null;
+    const commentsEl = document.querySelector("ytd-comments#comments");
+    const hasLiveChat = !!chatFrame;
+    const chatUnlocked = !cfg.block_live_chat || html.classList.contains("yt-chat-unlocked");
+
+    html.classList.toggle("yt-chat-visible", hasLiveChat && chatUnlocked);
+
+    // Prevent heavy live chat iframe from loading in RAM/CPU while blocked
+    if (chatIframe) {
+      const currentSrc = chatIframe.getAttribute("src") || "";
+      if (cfg.block_live_chat && !html.classList.contains("yt-chat-unlocked")) {
+        if (currentSrc && currentSrc !== "about:blank") {
+          chatIframe.dataset.ytSavedSrc = currentSrc;
+          chatIframe.setAttribute("src", "about:blank");
+        }
+      } else if (chatIframe.dataset.ytSavedSrc && (!currentSrc || currentSrc === "about:blank")) {
+        chatIframe.setAttribute("src", chatIframe.dataset.ytSavedSrc);
+      }
+    }
+
+    // Inject clean inline toggle bar right above ytd-comments#comments
+    const anchorTarget = commentsEl || document.querySelector("ytd-watch-metadata");
+    if (!anchorTarget || !anchorTarget.parentNode) return;
+
+    const needCommentsBtn = !!(cfg.lazy_comments && commentsEl);
+    const needChatBtn = !!(cfg.block_live_chat && hasLiveChat);
+
+    let bar = document.getElementById("yt-watch-inline-bar");
+    if (!needCommentsBtn && !needChatBtn) {
+      if (bar) bar.remove();
+      return;
+    }
+
+    if (!bar) {
+      bar = el("div", { id: "yt-watch-inline-bar", className: "yt-inline-action-wrap" });
+      if (commentsEl) {
+        commentsEl.parentNode.insertBefore(bar, commentsEl);
+      } else {
+        anchorTarget.parentNode.insertBefore(bar, anchorTarget.nextSibling);
+      }
+    }
+
+    const buttons = [];
+    if (needCommentsBtn) {
+      const isOpen = html.classList.contains("yt-comments-open");
+      buttons.push(
+        el("button", {
+          className: "yt-inline-action-btn",
+          text: isOpen ? "Ocultar comentários" : "Mostrar comentários",
+          onClick: () => {
+            html.classList.toggle("yt-comments-open");
+            syncWatchInteractiveControls();
+          },
+        })
+      );
+    }
+
+    if (needChatBtn) {
+      const isUnlocked = html.classList.contains("yt-chat-unlocked");
+      buttons.push(
+        el("button", {
+          className: "yt-inline-action-btn",
+          text: isUnlocked ? "Fechar chat ao vivo" : "Abrir chat ao vivo",
+          onClick: () => {
+            html.classList.toggle("yt-chat-unlocked");
+            syncWatchInteractiveControls();
+          },
+        })
+      );
+    }
+
+    bar.replaceChildren(...buttons);
   }
 
   function detectAccountInfo() {
@@ -1466,16 +1661,61 @@
         subHeader("Memória e Windows"),
         el("div", { className: "h-sep" }),
         el("div", { className: "mem-chip" }, [
-          el("span", { text: `Abas na RAM: ${stats.loaded} / ${stats.total}` }),
+          el("div", { className: "mem-chip-col" }, [
+            el("span", { text: `Abas na RAM: ${stats.loaded} / ${stats.total}` }),
+            el("span", {
+              className: "mem-chip-sub",
+              text: `Telemetria bloqueada nesta aba: ${blockedTelemetryCount}`,
+            }),
+          ]),
           el("button", {
             className: "mini-pill-btn",
             text: "Liberar RAM",
             onClick: () => sendIpc({ type: "free_memory_now" }),
           }),
         ]),
+        el("div", { className: "pop-group-label", text: "Otimização do YouTube" }),
         makeToggle(
-          "Economia de Memória",
-          "1 aba na RAM, sem blur e sem prévia animada",
+          "Bloquear chat ao vivo",
+          "Evita travamentos em lives (botão para abrir na hora)",
+          cfg.block_live_chat,
+          (e) => {
+            cfg.block_live_chat = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        makeToggle(
+          "Comentários só ao clicar",
+          "Só carrega comentários ao clicar em Mostrar comentários",
+          cfg.lazy_comments,
+          (e) => {
+            cfg.lazy_comments = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        makeToggle(
+          "Bloquear telemetria Google",
+          "Corta logs/analytics mantendo seu histórico de vídeos",
+          cfg.block_telemetry,
+          (e) => {
+            cfg.block_telemetry = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        makeToggle(
+          "Bloquear prévias no hover",
+          "Impede o player oculto ao passar o mouse na miniatura",
+          cfg.block_hover_previews,
+          (e) => {
+            cfg.block_hover_previews = e.target.checked;
+            saveConfig(cfg);
+          }
+        ),
+        el("div", { className: "h-sep" }),
+        el("div", { className: "pop-group-label", text: "Motor WebView2 & RAM" }),
+        makeToggle(
+          "Modo Economia de Memória",
+          "1 aba SPA na RAM, WebView2 Low Memory e interface leve",
           cfg.low_memory_mode,
           (e) => {
             const on = e.target.checked;
@@ -1485,6 +1725,7 @@
               cfg.max_loaded_tabs = 1;
               cfg.suspend_inactive_tabs = true;
               cfg.lite_ui_mode = true;
+              cfg.block_hover_previews = true;
             } else {
               cfg.max_loaded_tabs = 0;
               cfg.lite_ui_mode = false;
@@ -1494,8 +1735,8 @@
           }
         ),
         makeToggle(
-          "Pausar abas ocultas",
-          "Pausa vídeo/áudio ao trocar de aba",
+          "Suspender abas ocultas",
+          "Usa TrySuspend + Low Memory nativos do WebView2",
           cfg.suspend_inactive_tabs,
           (e) => {
             cfg.suspend_inactive_tabs = e.target.checked;
@@ -1504,7 +1745,7 @@
         ),
         makeToggle(
           "Interface leve",
-          "Desativa blur GPU e prévia no hover",
+          "Desativa efeito vidro fosco (blur GPU)",
           cfg.lite_ui_mode,
           (e) => {
             cfg.lite_ui_mode = e.target.checked;
@@ -1518,7 +1759,7 @@
           [
             { val: 0, label: "Ilimitado" },
             { val: 2, label: "2 abas" },
-            { val: 1, label: "1 aba" },
+            { val: 1, label: "1 aba (SPA)" },
           ].map((o) =>
             el("button", {
               className: "seg-opt" + ((cfg.max_loaded_tabs || 0) === o.val ? " active" : ""),
@@ -1595,12 +1836,10 @@
     style.textContent = DOCK_CSS;
     shadowRoot.appendChild(style);
 
-    // Tabs pill (no back/forward arrows as requested!)
     const tabsPill = el("div", { className: "pill tabs-pill", id: "tabs-pill" });
     refs.tabsPill = tabsPill;
     const centerGroup = el("div", { className: "center-group" }, tabsPill);
 
-    // Right group: [monitor] [search] [theme | profile]
     const btnCinema = el(
       "button",
       {
@@ -1765,12 +2004,16 @@
     cl.toggle("yt-auto-theater", !!cfg.auto_theater_mode);
     cl.toggle("yt-hide-chips", !!cfg.hide_category_chips);
     cl.toggle("yt-hide-extras", !!cfg.hide_header_extras);
-    cl.toggle("yt-lite-ui", !!cfg.lite_ui_mode);
+    cl.toggle("yt-block-live-chat", !!cfg.block_live_chat);
+    cl.toggle("yt-block-chat", !!cfg.block_live_chat);
+    cl.toggle("yt-block-previews", !!cfg.block_hover_previews);
+    cl.toggle("yt-lazy-comments", !!cfg.lazy_comments);
     syncYouTubeTheme(cfg.bar_theme || "dark");
     if (cfg.auto_theater_mode) {
       ensureTheaterMode();
     }
     applyMaxVideoQuality();
+    syncWatchInteractiveControls();
     renderFloatingBar();
   }
 
@@ -1804,7 +2047,6 @@
     const subBrowse = document.querySelector('ytd-browse[page-subtype="subscriptions"]');
     if (!subBrowse) return;
 
-    // Hide "Mais recentes", "Todas as inscrições", "Mais relevantes" titles & "Mostrar mais" button/divider
     const headings = subBrowse.querySelectorAll(
       "#title-container, #rich-shelf-header, h2, yt-formatted-string#title, #button-container"
     );
@@ -1830,14 +2072,15 @@
       }
     }
 
-    // Hide any "Mostrar mais" button + horizontal rule wrapper on subscriptions
     const btns = subBrowse.querySelectorAll("button, ytd-button-renderer");
     for (const btn of btns) {
       if (btn.dataset.ytSubClean === "1") continue;
       const txt = (btn.textContent || "").trim().toLowerCase();
       if (txt === "mostrar mais" || txt === "show more" || txt === "todas as inscrições") {
         btn.style.setProperty("display", "none", "important");
-        const container = btn.closest("#button-container, #more-button, #show-more-button, .ytd-rich-shelf-renderer");
+        const container = btn.closest(
+          "#button-container, #more-button, #show-more-button, .ytd-rich-shelf-renderer"
+        );
         if (container && container.tagName !== "YTD-RICH-SHELF-RENDERER") {
           container.style.setProperty("display", "none", "important");
         }
@@ -1853,6 +2096,7 @@
     }
     updateAvatarButton();
     cleanSubscriptionsHeaders();
+    syncWatchInteractiveControls();
 
     const chips = document.querySelectorAll(
       "yt-chip-cloud-chip-renderer, yt-tab-shape, tp-yt-paper-tab"
@@ -1882,6 +2126,7 @@
     renderFloatingBar();
     ensureTheaterMode();
     applyMaxVideoQuality();
+    syncWatchInteractiveControls();
     const root = document.body || document.documentElement;
     if (!root) return;
     const observer = new MutationObserver(scheduleSweep);
@@ -1929,15 +2174,18 @@
       sweepDom();
       ensureTheaterMode();
       applyMaxVideoQuality();
+      syncWatchInteractiveControls();
       setTimeout(() => {
         ensureTheaterMode();
         applyMaxVideoQuality();
         cleanSubscriptionsHeaders();
+        syncWatchInteractiveControls();
       }, 450);
       setTimeout(() => {
         ensureTheaterMode();
         applyMaxVideoQuality();
         cleanSubscriptionsHeaders();
+        syncWatchInteractiveControls();
       }, 1300);
     },
     true

@@ -32,15 +32,17 @@ Medição realizada em um PC Windows com **24 GB de memória RAM**, com as 5 aba
 > **Por que o Gerenciador de Tarefas mostra só ~27 MB no `YouTube.exe`?**  
 > Porque o binário em Rust quase não consome memória — quem renderiza as páginas do YouTube são os processos filhos `msedgewebview2.exe` (motor Chromium/Edge nativo do Windows).
 
-### Usando em PCs com menos memória RAM (4 GB ou 8 GB)
+### Otimizações de YouTube, Privacidade e Memória (RAM)
 
-Se o seu computador tiver menos memória RAM, você pode **desligar o pré-carregamento e limitar os recursos** diretamente no app em **👤 → Memória e Windows**:
+Em **👤 → Memória e Windows**, você controla cada otimização individualmente:
 
-- **Economia de Memória (1 clique)**: desativa o pré-carregamento de todas as abas, limita o app a **1 aba ativa na RAM** (reduzindo o consumo total de ~2,38 GB para a faixa de ~700–900 MB, equivalente a uma única aba do navegador), pausa vídeos ao trocar de aba e ativa a interface leve.
-- **Limite de abas simultâneas na RAM**: escolha entre **Ilimitado**, **2 abas** ou **1 aba** (abas antigas são descarregadas automaticamente da memória) + botão **Liberar RAM** para descarregar abas ocultas na hora.
-- **Pausar abas ocultas**: pausa vídeo/áudio automaticamente ao trocar de aba.
-- **Interface leve**: desativa o efeito de desfoque (`backdrop-filter: blur`) na GPU e remove prévias animadas ao passar o mouse nas miniaturas.
-- **Qualidade máxima de vídeo**: limite automático para **Auto**, **1080p**, **720p** ou **480p** para economizar RAM, CPU e banda.
+- **Chat ao vivo bloqueado por padrão**: impede o `iframe` pesado do chat de travar ou consumir RAM em lives — com botão **"Abrir chat ao vivo"** direto na página da live quando você quiser ver (e toggle para desbloquear globalmente).
+- **Comentários sob demanda por padrão**: os comentários só são exibidos/carregados quando você clica em **"Mostrar comentários"** abaixo do vídeo.
+- **Bloqueio de telemetria Google/YouTube**: intercepta beacons e logs (`/youtubei/v1/log_event`, `/api/stats/qoe`, `/api/stats/atr`, `play.google.com/log`, `doubleclick.net`, `google-analytics.com`) preservando `/api/stats/watchtime` para o seu histórico e tempo assistido continuarem funcionando.
+- **Motor WebView2 otimizado nativamente**: usa as APIs oficiais `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)` e `ICoreWebView2_3::TrySuspend()` / `Resume()` para suspender e enxugar a memória das abas em segundo plano automaticamente, além de flags leves no Chromium embutido.
+- **Prévias no hover (desbloqueadas por padrão)**: opção para bloquear prévias animadas ao passar o mouse nas miniaturas se quiser economizar ainda mais RAM/GPU.
+- **Economia de Memória (1 clique para PCs de 4–8 GB)**: desativa o pré-carregamento, muda para **1 aba única com navegação SPA** (reduzindo o total de ~2,38 GB para a faixa de ~600–850 MB), ativa interface leve (sem blur GPU) e bloqueia prévias no hover.
+- **Limite de abas simultâneas (`Ilimitado`, `2 abas`, `1 aba SPA`)**, botão **Liberar RAM** e **Qualidade máxima de vídeo** (`Auto`, `1080p`, `720p`, `480p`).
 
 ## Instalação rápida no Windows
 

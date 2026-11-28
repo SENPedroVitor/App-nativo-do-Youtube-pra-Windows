@@ -15,9 +15,16 @@ use tao::{
 use url::Url;
 use wry::{Rect, WebContext, WebView, WebViewBuilder};
 
+#[cfg(target_os = "windows")]
+use wry::{WebViewBuilderExtWindows, WebViewExtWindows};
+
 const FALLBACK_URL: &str = "https://www.youtube.com/feed/subscriptions";
 const SHORTS_BLOCKER_JS: &str = include_str!("shorts_blocker.js");
 const ICON_RGBA: &[u8] = include_bytes!("../assets/icon_64.rgba");
+
+// Consistent lightweight Chromium/Edge flags shared across all WebViews in this WebContext
+#[cfg(target_os = "windows")]
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,AutofillServerCommunication --disable-component-update --disable-domain-reliability --disable-background-networking";
 
 #[cfg(target_os = "windows")]
 fn set_windows_app_id() {
@@ -33,6 +40,72 @@ fn set_windows_app_id() {
 
 #[cfg(not(target_os = "windows"))]
 fn set_windows_app_id() {}
+
+#[cfg(target_os = "windows")]
+fn set_webview_memory_level(wv: &WebView, low: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows_core::Interface;
+
+    unsafe {
+        let controller = wv.controller();
+        if let Ok(core) = controller.CoreWebView2() {
+            if let Ok(wv19) = core.cast::<ICoreWebView2_19>() {
+                let level = if low {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                } else {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                };
+                let _ = wv19.SetMemoryUsageTargetLevel(level);
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn set_webview_memory_level(_wv: &WebView, _low: bool) {}
+
+#[cfg(target_os = "windows")]
+fn suspend_webview(wv: &WebView) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+    use webview2_com::TrySuspendCompletedHandler;
+    use windows_core::Interface;
+
+    set_webview_memory_level(wv, true);
+    unsafe {
+        let controller = wv.controller();
+        if let Ok(core) = controller.CoreWebView2() {
+            if let Ok(wv3) = core.cast::<ICoreWebView2_3>() {
+                let handler = TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(())));
+                let _ = wv3.TrySuspend(&handler);
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn suspend_webview(_wv: &WebView) {}
+
+#[cfg(target_os = "windows")]
+fn resume_webview(wv: &WebView, keep_low_memory: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+    use windows_core::Interface;
+
+    unsafe {
+        let controller = wv.controller();
+        if let Ok(core) = controller.CoreWebView2() {
+            if let Ok(wv3) = core.cast::<ICoreWebView2_3>() {
+                let _ = wv3.Resume();
+            }
+        }
+    }
+    set_webview_memory_level(wv, keep_low_memory);
+}
+
+#[cfg(not(target_os = "windows"))]
+fn resume_webview(_wv: &WebView, _keep_low_memory: bool) {}
 
 #[derive(Debug)]
 enum UserEvent {
@@ -123,7 +196,6 @@ fn install_windows_app(create_desktop: bool) -> Result<String, String> {
         std::fs::create_dir_all(&install_dir).map_err(|e| e.to_string())?;
         let target_exe = install_dir.join("YouTube.exe");
 
-        // Copy executable if not already running from the install directory
         let same_file = current_exe
             .canonicalize()
             .ok()
@@ -145,7 +217,6 @@ $target = '{target_str}'
 $dir = '{dir_str}'
 $wsh = New-Object -ComObject WScript.Shell
 
-# Start Menu shortcut
 $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\YouTube.lnk'
 $sc = $wsh.CreateShortcut($startMenu)
 $sc.TargetPath = $target
@@ -154,7 +225,6 @@ $sc.IconLocation = "$target,0"
 $sc.Description = 'YouTube Desktop (Sem Shorts)'
 $sc.Save()
 
-# Optional Desktop shortcut
 if ({desktop_flag}) {{
     $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'YouTube.lnk'
     $sc2 = $wsh.CreateShortcut($desk)
@@ -165,13 +235,12 @@ if ({desktop_flag}) {{
     $sc2.Save()
 }}
 
-# Register in Windows Installed Apps (per-user, no admin required)
 $regPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\YouTubeDesktop'
 New-Item -Path $regPath -Force | Out-Null
 Set-ItemProperty -Path $regPath -Name 'DisplayName' -Value 'YouTube Desktop (Sem Shorts)'
 Set-ItemProperty -Path $regPath -Name 'DisplayIcon' -Value "$target,0"
 Set-ItemProperty -Path $regPath -Name 'Publisher' -Value 'SENPedroVitor'
-Set-ItemProperty -Path $regPath -Name 'DisplayVersion' -Value '0.5.0'
+Set-ItemProperty -Path $regPath -Name 'DisplayVersion' -Value '0.7.0'
 Set-ItemProperty -Path $regPath -Name 'InstallLocation' -Value $dir
 Set-ItemProperty -Path $regPath -Name 'NoModify' -Value 1 -Type DWord
 Set-ItemProperty -Path $regPath -Name 'NoRepair' -Value 1 -Type DWord
@@ -190,7 +259,7 @@ Set-ItemProperty -Path $regPath -Name 'UninstallString' -Value $uninst
             if create_desktop {
                 Ok("Instalado no Menu Iniciar e Área de Trabalho! Para fixar na barra de tarefas, clique com o botão direito no ícone aberto na barra → Fixar na barra de tarefas.".into())
             } else {
-                Ok("Instalado no Menu Iniciar! Agora basta apertar a tecla Windows e digitar YouTube (ou clicar com o botão direito no ícone na barra → Fixar na barra de tarefas).".into())
+                Ok("Instalado no Menu Iniciar! Aperte a tecla Windows e digite YouTube (ou clique com o botão direito no ícone na barra → Fixar na barra de tarefas).".into())
             }
         } else {
             Err("Falha ao criar os atalhos no Windows.".into())
@@ -241,7 +310,7 @@ fn create_tab_webview(
     let id_for_nav = tab_id.to_string();
     let id_for_popup = tab_id.to_string();
 
-    WebViewBuilder::with_web_context(web_context)
+    let builder = WebViewBuilder::with_web_context(web_context)
         .with_url(tab_url)
         .with_bounds(bounds)
         .with_visible(visible)
@@ -309,8 +378,19 @@ fn create_tab_webview(
                 let _ = open::that(&raw_url);
                 false
             }
-        })
-        .build_as_child(window)
+        });
+
+    #[cfg(target_os = "windows")]
+    let builder = builder.with_additional_browser_args(BROWSER_ARGS);
+
+    let wv = builder.build_as_child(window)?;
+
+    // Native WebView2 memory target: LOW for background tabs or when low_memory_mode is enabled
+    if !visible || cfg.low_memory_mode {
+        set_webview_memory_level(&wv, true);
+    }
+
+    Ok(wv)
 }
 
 fn touch_tab_lru(lru: &mut Vec<String>, tab_id: &str) {
@@ -348,10 +428,12 @@ fn push_mem_stats_to_tabs(tabs: &HashMap<String, WebView>, cfg: &AppConfig) {
     }
 }
 
-fn push_config_to_tabs(tabs: &HashMap<String, WebView>, cfg: &AppConfig) {
+fn push_config_to_tabs(tabs: &HashMap<String, WebView>, cfg: &AppConfig, active_tab_id: &str) {
     if let Ok(cfg_json) = serde_json::to_string(cfg) {
+        let single_mode = cfg.effective_max_tabs() == 1;
         for (id, wv) in tabs {
-            if let Ok(id_json) = serde_json::to_string(id) {
+            let target_id = if single_mode { active_tab_id } else { id.as_str() };
+            if let Ok(id_json) = serde_json::to_string(target_id) {
                 let js = format!(
                     "window.__YT_APPLY_CONFIG__ && window.__YT_APPLY_CONFIG__({cfg_json}, {id_json});"
                 );
@@ -445,12 +527,12 @@ fn main() -> wry::Result<()> {
         match event {
             Event::UserEvent(UserEvent::TitleChanged { tab_id, title }) => {
                 tab_titles.insert(tab_id.clone(), title.clone());
-                if tab_id == active_tab_id {
+                if tab_id == active_tab_id || cfg.effective_max_tabs() == 1 {
                     window.set_title(&title);
                 }
             }
             Event::UserEvent(UserEvent::NavigateTab { tab_id, url }) => {
-                if let Some(wv) = tab_webviews.get(&tab_id) {
+                if let Some(wv) = tab_webviews.get(&tab_id).or_else(|| tab_webviews.get(&active_tab_id)) {
                     let _ = wv.load_url(&url);
                 }
             }
@@ -462,7 +544,10 @@ fn main() -> wry::Result<()> {
                     let _ = msg;
                 }
                 TabIpcMsg::ReloadAllTabs => {
-                    for wv in tab_webviews.values() {
+                    for (id, wv) in &tab_webviews {
+                        if id != &active_tab_id {
+                            resume_webview(wv, true);
+                        }
                         let _ = wv.evaluate_script("window.location.reload();");
                     }
                 }
@@ -470,6 +555,12 @@ fn main() -> wry::Result<()> {
                     let before = tab_webviews.len();
                     tab_webviews.retain(|id, _| id == &active_tab_id);
                     tab_lru.retain(|id| id == &active_tab_id);
+                    if let Some(active_wv) = tab_webviews.get(&active_tab_id) {
+                        set_webview_memory_level(active_wv, true);
+                        if !cfg.low_memory_mode {
+                            set_webview_memory_level(active_wv, false);
+                        }
+                    }
                     let freed = before.saturating_sub(tab_webviews.len());
                     push_mem_stats_to_tabs(&tab_webviews, &cfg);
                     let notice = if freed > 0 {
@@ -477,7 +568,7 @@ fn main() -> wry::Result<()> {
                             "Memória liberada: {freed} aba(s) inativa(s) descarregada(s) da RAM."
                         )
                     } else {
-                        "Somente a aba ativa já está carregada na memória.".to_string()
+                        "Memória otimizada no WebView2 (somente a aba ativa carregada).".to_string()
                     };
                     notify_active_tab(&tab_webviews, &active_tab_id, &notice);
                 }
@@ -502,6 +593,29 @@ fn main() -> wry::Result<()> {
                 TabIpcMsg::SwitchTab { id } => {
                     if let Some(tab_cfg) = cfg.tabs.iter().find(|t| t.id == id && t.enabled).cloned()
                     {
+                        // Single-WebView SPA mode when limited to 1 tab: reuse the single WebView instead of cold-recreating it!
+                        if cfg.effective_max_tabs() == 1 {
+                            if let Some(wv) = tab_webviews.remove(&active_tab_id) {
+                                active_tab_id = id.clone();
+                                tab_lru.clear();
+                                tab_lru.push(active_tab_id.clone());
+                                if let (Ok(id_json), Ok(url_json)) = (
+                                    serde_json::to_string(&active_tab_id),
+                                    serde_json::to_string(&tab_cfg.url),
+                                ) {
+                                    let js = format!(
+                                        "window.__YT_SPA_NAVIGATE__ ? window.__YT_SPA_NAVIGATE__({url_json}, {id_json}) : (window.location.href = {url_json});"
+                                    );
+                                    let _ = wv.evaluate_script(&js);
+                                }
+                                tab_webviews.insert(active_tab_id.clone(), wv);
+                                push_mem_stats_to_tabs(&tab_webviews, &cfg);
+                                window.set_title(&format!("{} - YouTube", tab_cfg.label));
+                                return;
+                            }
+                        }
+
+                        // Multi-tab mode: pause & natively suspend hidden WebView2 tab (TrySuspend + LOW memory target)
                         if let Some(old_wv) = tab_webviews.get(&active_tab_id) {
                             if cfg.suspend_inactive_tabs || cfg.low_memory_mode {
                                 let _ = old_wv.evaluate_script(
@@ -509,6 +623,11 @@ fn main() -> wry::Result<()> {
                                 );
                             }
                             let _ = old_wv.set_visible(false);
+                            if cfg.suspend_inactive_tabs || cfg.low_memory_mode {
+                                suspend_webview(old_wv);
+                            } else {
+                                set_webview_memory_level(old_wv, true);
+                            }
                         }
 
                         if !tab_webviews.contains_key(&id) {
@@ -537,6 +656,7 @@ fn main() -> wry::Result<()> {
                         );
 
                         if let Some(new_wv) = tab_webviews.get(&active_tab_id) {
+                            resume_webview(new_wv, cfg.low_memory_mode);
                             let _ = new_wv.set_bounds(full_window_rect(&window));
                             let _ = new_wv.set_visible(true);
                         }
@@ -585,6 +705,7 @@ fn main() -> wry::Result<()> {
                                 }
                             }
                             if let Some(wv) = tab_webviews.get(&active_tab_id) {
+                                resume_webview(wv, cfg.low_memory_mode);
                                 let _ = wv.set_bounds(full_window_rect(&window));
                                 let _ = wv.set_visible(true);
                             }
@@ -625,11 +746,20 @@ fn main() -> wry::Result<()> {
                     }
 
                     enforce_tab_limit(&mut tab_webviews, &mut tab_lru, &active_tab_id, limit);
-                    push_config_to_tabs(&tab_webviews, &cfg);
+
+                    // Update WebView2 native memory target level on all live WebViews
+                    for (id, wv) in &tab_webviews {
+                        let low = cfg.low_memory_mode || id != &active_tab_id;
+                        set_webview_memory_level(wv, low);
+                    }
+
+                    push_config_to_tabs(&tab_webviews, &cfg, &active_tab_id);
 
                     if theme_changed {
-                        // Reload tabs after PREF cookie is updated so YouTube SSR renders native Light/Dark tokens
-                        for wv in tab_webviews.values() {
+                        for (id, wv) in &tab_webviews {
+                            if id != &active_tab_id {
+                                resume_webview(wv, true);
+                            }
                             let _ = wv.evaluate_script(
                                 "setTimeout(() => window.location.reload(), 60);",
                             );
